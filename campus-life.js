@@ -408,15 +408,18 @@ class CampusDrive {
   yaw=this.viewAngle+pi;
   this.camera();
  }
- camera(){
+ camera(speed=this.speed){
   const target=pos.clone();target.y+=1.12;
   const back=vec(Math.sin(yaw),0,Math.cos(yaw));
-  let distance=7.75+Math.abs(this.speed)*.085;
+  let distance=7.75+Math.abs(speed)*.085;
   for(let d=1.5;d<distance;d+=.35)if(!Umuttepe.allowed(pos.x+back.x*d,pos.z+back.z*d,true)){distance=d-.35;break;}
   camera.position.copy(target).addScaledVector(back,distance);
   camera.position.y=Math.max(target.y+3.22,Umuttepe.alt(camera.position.x,camera.position.z)+2.6);
   camera.lookAt(target.addScaledVector(back,-2.65));
-  $('speed').textContent=Math.round(Math.abs(this.speed)*3.6)+' km/sa';
+  if(this.driving){
+   const label=Math.round(Math.abs(this.speed)*3.6)+' km/sa';
+   if($('speed').textContent!==label)$('speed').textContent=label;
+  }
  }
  animate(dt){
   const shared=Online.traffic()?.ring;

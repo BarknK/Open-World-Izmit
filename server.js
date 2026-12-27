@@ -64,7 +64,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    const d=driver(s.ride);
    if(!d){s.ride=null;delete s.pose.riding;}
    else s.pose={...d.pose,car:false,riding:d.id};
-   return {...s.pose,id:s.id,name:s.name,riding:s.ride};
+   return {...s.pose,id:s.id,name:s.name,riding:s.ride,at:((d||s).time-epoch)/1000};
   });
  }
  function postHits(data,slot,time){

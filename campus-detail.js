@@ -55,9 +55,11 @@ function buildCampusGround({scene,roads,alt,allowed,part,obstacle,noise,roadClea
 
 // Material masks stay in world space. Only the nearby road network needs a fine raster.
 function campusSurfaces(T,scene,roads,buildings,areas,stops,canvas,noise){
- const mask=canvas(2048),c=mask.getContext('2d',{willReadFrequently:true});
+ const maskSize=lowPower?1024:2048,pixelsPerMetre=maskSize/128;
+ const mask=canvas(maskSize),c=mask.getContext('2d');
  const local=new T.CanvasTexture(mask);
- local.anisotropy=8;
+ local.generateMipmaps=false;
+ local.minFilter=T.LinearFilter;
  const origin=new T.Vector2(Infinity,Infinity);
  const grass=canvas(1024),g=grass.getContext('2d');
  g.fillStyle='#86a850';g.fillRect(0,0,1024,1024);
@@ -69,20 +71,29 @@ function campusSurfaces(T,scene,roads,buildings,areas,stops,canvas,noise){
  }
  const lawn=new T.CanvasTexture(grass);
  lawn.wrapS=lawn.wrapT=T.RepeatWrapping;lawn.anisotropy=8;lawn.colorSpace=T.SRGBColorSpace;
- const lines=roads.map(([k,r,,,w])=>({r,w,foot:['steps','footway','path','pedestrian','track'].includes(k)}));
+ const bounds=r=>r.reduce(([left,top,right,bottom],[x,z])=>
+  [Math.min(left,x),Math.min(top,z),Math.max(right,x),Math.max(bottom,z)],
+  [Infinity,Infinity,-Infinity,-Infinity]);
+ const near=(bounds,x,z)=>bounds[0]<x+72&&bounds[1]<z+72&&bounds[2]>x-72&&bounds[3]>z-72;
+ const lines=roads.map(([k,r,,,w])=>({r,w,bounds:bounds(r),foot:['steps','footway','path','pedestrian','track'].includes(k)}));
+ const lots=areas.filter(([kind])=>['parking','pitch','water'].includes(kind))
+  .map(([kind,[r]])=>({kind,r,bounds:bounds(r)}));
+ const facades=buildings.map(b=>({building:b,bounds:bounds(b.r[0])}));
  function path(r,close=false){
   c.beginPath();for(const [x,z] of r)c.lineTo(x,z);if(close)c.closePath();
  }
  function update(p){
   if(Math.abs(p.x-origin.x)<29&&Math.abs(p.z-origin.y)<29)return;
   origin.set(Math.round(p.x),Math.round(p.z));
-  c.setTransform(16,0,0,16,1024-16*origin.x,1024-16*origin.y);
+  c.setTransform(pixelsPerMetre,0,0,pixelsPerMetre,
+   maskSize/2-pixelsPerMetre*origin.x,maskSize/2-pixelsPerMetre*origin.y);
   c.fillStyle='#000';c.fillRect(origin.x-65,origin.y-65,130,130);
   c.lineJoin='round';c.lineCap='round';
-  for(const [kind,r] of areas)if(kind==='parking'||kind==='pitch'||kind==='water'){
-   path(r[0],true);c.fillStyle=kind==='parking'?'#0f0':'#00ffff';c.fill();
+  for(const {kind,r,bounds} of lots)if(near(bounds,origin.x,origin.y)){
+   path(r,true);c.fillStyle=kind==='parking'?'#0f0':'#00ffff';c.fill();
   }
-  for(const b of buildings){
+  for(const {building:b,bounds} of facades){
+   if(!near(bounds,origin.x,origin.y))continue;
    path(b.r[0],true);c.strokeStyle='#f00';c.lineWidth=7;c.stroke();
    if(b.door){
     const [,x,z,nx,nz]=b.door;
@@ -91,21 +102,18 @@ function campusSurfaces(T,scene,roads,buildings,areas,stops,canvas,noise){
   }
   c.fillStyle='#f00';
   for(const {go:[x,z]} of stops)c.fillRect(x-11,z-8,22,16);
-  const near=lines.filter(({r})=>r.some(([x,z],i)=>{
-   const [a,b]=r[i-1]||r[i];
-   return Math.min(x,a)<p.x+78&&Math.max(x,a)>p.x-78&&Math.min(z,b)<p.z+78&&Math.max(z,b)>p.z-78;
-  }));
-  for(const {r,w,foot} of near){
+  const nearbyRoads=lines.filter(({bounds})=>near(bounds,origin.x,origin.y));
+  for(const {r,w,foot} of nearbyRoads){
    path(r);c.strokeStyle='#f00';c.lineWidth=w+(foot?.55:2.74);c.stroke();
   }
-  for(const {r,w,foot} of near)if(!foot){
+  for(const {r,w,foot} of nearbyRoads)if(!foot){
    path(r);c.strokeStyle='#00f';c.lineWidth=w+.43;c.stroke();
   }
-  for(const {r,w,foot} of near)if(!foot){
+  for(const {r,w,foot} of nearbyRoads)if(!foot){
    path(r);c.strokeStyle='#0f0';c.lineWidth=w;c.stroke();
   }
   c.setLineDash([2.8,4.7]);c.lineCap='butt';
-  for(const {r,w,foot} of near)if(!foot&&w>=5.5){
+  for(const {r,w,foot} of nearbyRoads)if(!foot&&w>=5.5){
    path(r);c.strokeStyle='#fff';c.lineWidth=.13;c.stroke();
   }
   c.setLineDash([]);
@@ -346,10 +354,10 @@ class CampusPedestrian {
   Object.assign(this,{model,route,point,direction,speed,wait:0});
   this.track=World.path(route,point,direction>0,speed,1+model.phase*.22);
  }
- update(dt,time,player){
+ update(dt,time,player,sample=null){
   const {root}=this.model,p=root.position;
   if(Online.active()){
-   const state=this.track(time);
+   const state=sample||this.track(time);
    p.set(state.x,Umuttepe.alt(state.x,state.z)+.045,state.z);
    root.rotation.y=state.angle;
    pose(this.model,state.speed,dt,time);return;

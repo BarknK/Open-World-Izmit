@@ -1,6 +1,6 @@
 # İzmit ve Umuttepe
 
-İzmit Çarşı ve Umuttepe Kampüsü’nde gezinti oyunu. Çevrim dışı oynamak için klasörü tamamen çıkarıp **izmit.html** dosyasını aç. WebGL destekli bir tarayıcı gerekir.
+İzmit Çarşı ve Umuttepe Kampüsü’nde çevrim içi gezinti oyunu. WebGL destekli bir tarayıcı ve çalışan bir oyun sunucusu gerekir.
 
 ## İnternete açma
 
@@ -32,7 +32,7 @@ GitHub Pages statik içerik yayınlar. Oyunun Node.js süreci Render üzerinde �
 - Barındırma hizmetinin verdiği veya yük testinde ölçtüğün kapasite varsa Render → Environment altında **HOST_CAPACITY** değişkenine bu tam sayıyı gir. Sunucu kapasitenin %90’ını aşağı yuvarlar. Örneğin 20 için 18, 50 için 45 kişi alır. Bu sayılar plan garantisi değildir.
 - Bu değişken yoksa sabit oyuncu sınırı uygulanmaz. Node.js olay döngüsü doluluğu veya tahmini bellek kullanımı %90’a ulaşırsa yeni bağlantılar geçici olarak reddedilir. Bu koruma, bant genişliğini veya gerçek oyuncu kapasitesini ölçmez.
 - Adresin sonuna **/health** eklediğinde players bağlı kişi sayısını, limit ayarlanan sınırı, busy yük durumunu gösterir. limit değeri null ise sayı sınırı girilmemiştir.
-- İki farklı sekmeyle dene. Üstteki oyuncu numaraları farklı, kişi sayısı aynı olmalı. İki sekmeyi Umuttepe’ye götür. Sürücü V ile araç alsın. Yolcu duran aracın yanına yürüyüp G tuşuna bassın. En fazla üç yolcu binebilir. Tekrar G ile inilir.
+- İki farklı sekmeyle dene. Sol üstte iki oyuncunun da adı görünmeli. İki sekmeyi Umuttepe’ye götür. Sürücü V ile araç alsın. Yolcu duran aracın yanına yürüyüp G tuşuna bassın. En fazla üç yolcu binebilir. Tekrar G ile inilir.
 - Oyun bağlantısına erişebilen herkes katılabilir. Özel depo, sunucu bağlantısını gizli yapmaz. Hesap, parola veya kalıcı kayıt yoktur. Bağlantısı kesilen kişinin yeri yaklaşık 15 saniye sonra yeniden kullanılabilir.
 
 ## Bilgisayarında çalıştırma
@@ -41,7 +41,7 @@ Node.js 20 veya üstü kurulu bir bilgisayarda proje klasöründe aşağıdaki k
 
     node server.js
 
-[Yerel oyunu aç](http://localhost:8080). Terminal açık kaldığı sürece sunucu çalışır. Durdurmak için Ctrl+C kullan. Bilgisayarda dosyaya çift tıklarsan tek kişilik sürüm açılır.
+[Yerel oyunu aç](http://localhost:8080). Terminal açık kaldığı sürece sunucu çalışır. Durdurmak için Ctrl+C kullan. Bağlantı koptuğunda oyun duraklar ve otomatik yeniden bağlanmayı bekler.
 
 ## Kontroller
 
@@ -56,7 +56,7 @@ Telefon ve tablette sol çubuğu kullanarak yürü veya araç sür. Kamerayı ç
 | G | Duran başka bir araca yolcu olarak bin veya in |
 | Boşluk | Fren |
 | H | Harita, hedef seçimi ve hızlı ulaşım |
-| T | Ortak yazılı sohbeti aç |
+| T | Ortak sohbete mesaj yaz. Son mesajlar ekranın solunda görünür |
 | R | Yakındaki nesneyle etkileşim veya otobüse binme |
 | M | Müzik |
 

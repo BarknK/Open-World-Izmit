@@ -3,7 +3,20 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {once}=require('node:events');
 const {createServer,playerLimit}=require('./server');
-const {transitAt,stepBus}=require('./world');
+const {transitAt,vehicleAtTime,stepBus}=require('./world');
+
+test('Passenger motion samples interpolate speed and take the short turn across north',()=>{
+ const first={at:5,x:10,z:20,angle:Math.PI-.1,speed:5};
+ const last={at:5.2,x:11,z:21,angle:-Math.PI+.1,speed:9};
+ const mid=vehicleAtTime([first,last],5.1);
+ assert(Math.abs(mid.x-10.5)<1e-8);
+ assert(Math.abs(mid.z-20.5)<1e-8);
+ assert(Math.abs(mid.speed-7)<1e-8);
+ assert(Math.abs(mid.angle-Math.PI)<1e-8);
+ assert.equal(vehicleAtTime([first,last],5.4),last);
+ const teleported={...last,x:85};
+ assert.equal(vehicleAtTime([first,teleported],5.1),teleported);
+});
 
 test('Selected names and chat are shared once between connected players',async t=>{
  const server=createServer();

@@ -213,7 +213,9 @@ const Umuttepe=(()=>{
   scene.userData.sun=light;
   function tex(c){const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
   // Tiles share their terrain edges. No external map tiles or network requests.
-  const src=canvas(4500,3600),ctx=src.getContext('2d');ctx.scale(2.5/S,2.5/S);ctx.translate(-G.x,-G.z);paint(ctx);
+  const tileSize=lowPower?224:450,tileWithBorder=tileSize+2;
+  const src=canvas(tileSize*10,tileSize*8),ctx=src.getContext('2d');
+  ctx.scale(tileSize/(180*S),tileSize/(180*S));ctx.translate(-G.x,-G.z);paint(ctx);
   // Ground variation is deterministic and independent of the city random state.
   let seed=231;const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   for(let i=0;i<46000;i++){
@@ -233,12 +235,16 @@ const Umuttepe=(()=>{
    return true;
   };
   for(let j=0;j<8;j++)for(let i=0;i<10;i++){
-   const tile=canvas(452);tile.getContext('2d').drawImage(src,1-450*i,1-450*j);
+   const tile=canvas(tileWithBorder);
+   const x0=Math.max(0,tileSize*i-1),z0=Math.max(0,tileSize*j-1);
+   const w=Math.min(tileWithBorder-(i===0?1:0),src.width-x0);
+   const h=Math.min(tileWithBorder-(j===0?1:0),src.height-z0);
+   tile.getContext('2d').drawImage(src,x0,z0,w,h,i===0?1:0,j===0?1:0,w,h);
    const geo=new T.PlaneGeometry(180*S,180*S,30,30);geo.rotateX(-Math.PI/2);
    const a=geo.attributes.position,uv=geo.attributes.uv;
    for(let q=0;q<a.count;q++){
     const x=G.x+(180*i+90)*S+a.getX(q),z=G.z+(180*j+90)*S+a.getZ(q);
-    a.setXYZ(q,x,alt(x,z),z);uv.setXY(q,(1+450*uv.getX(q))/452,(1+450*uv.getY(q))/452);
+    a.setXYZ(q,x,alt(x,z),z);uv.setXY(q,(1+tileSize*uv.getX(q))/tileWithBorder,(1+tileSize*uv.getY(q))/tileWithBorder);
    }
    geo.computeVertexNormals();
    const ground=new T.Mesh(geo,surface(tex(tile)));

@@ -132,22 +132,26 @@ body.driving footer{display:none}
  body.kou:not(.travelling) #drive{right:12px;top:145px;font-size:13px;height:35px}
  body.driving #speed{bottom:26px;font-size:16px;padding:8px}
 }
-#online,#netMessage{position:fixed;left:24px;top:108px;max-width:min(300px,44vw);border-radius:12px;padding:10px 15px;font:600 13px "Segoe UI",sans-serif}
-#online{height:auto;width:auto}
-#online[aria-pressed=true]{background:#12574c;color:#f5ffdb}
-#netMessage{top:151px;line-height:1.45}
-body.travelling :is(#online,#netMessage){display:none}
-@media(max-width:830px),(pointer:coarse){#online,#netMessage{left:12px;top:79px;font-size:12px;padding:7px 10px}#netMessage{top:113px;z-index:2}}
+#playerRoster{position:fixed;left:24px;top:108px;width:min(198px,42vw);max-height:22vh;overflow:auto;overscroll-behavior:contain;border-radius:11px;padding:7px 10px}
+#playerNames{list-style:none;padding:0;margin:0;font-size:13px;line-height:1.55}
+#playerNames li{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#playerNames li::before{content:"";display:inline-block;width:.52em;height:.52em;border-radius:50%;margin-right:7px;background:var(--player-color,#a1ded7)}
+#playerNames li[aria-current=true]{font-weight:700}
+#netMessage{position:fixed;left:50%;top:12px;transform:translateX(-50%);max-width:min(360px,70vw);border-radius:10px;padding:8px 11px;font-size:12px;z-index:2}
+#connectionLink{color:#ffdb9d}
 #joinForm,#worldChatForm{display:flex;gap:8px;flex-wrap:wrap}
 #joinForm label{flex-basis:100%}
 #joinForm input,#worldChatForm input{min-width:0;flex:1;color:#eff9f5;background:#061f29;border:1px solid #ffffff50;border-radius:10px;padding:10px 12px;font:inherit;touch-action:auto}
-#worldChatToggle{position:fixed;left:24px;top:157px;width:auto;height:34px;border-radius:10px;padding:0 12px}
-#worldChatToggle[hidden]{display:none}
+#worldChatPreview{position:fixed;left:24px;bottom:190px;width:min(260px,38vw);padding:7px 9px;border-radius:12px}
+#worldChatToggle{width:auto;min-height:34px;height:auto;border-radius:8px;padding:5px 9px;font-size:12px;background:#27616a;color:#fff}
+#worldChatRecent{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+#worldChatRecent p{margin:0 0 5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#worldChatRecent strong{color:#ffdb9d}
+body.travelling #worldChatPreview{bottom:24px}
 #worldChatLog{height:min(38dvh,260px);overflow:auto;overflow-wrap:anywhere;touch-action:pan-y;user-select:text;margin:12px 0}
 #worldChatLog p{margin:0 0 8px}
 #worldChatLog strong{color:#ffdb9d}
 #worldChatStatus{min-height:1.3em;margin:8px 0 0;font-size:12px}
-@media(max-width:830px),(pointer:coarse){#worldChatToggle{top:auto;bottom:132px;left:14px}}
 #touchCamera,#boost{display:none}
 #stick,#run,#boost{touch-action:none}
 #joinForm input,#worldChatForm input{font-size:16px;user-select:text}
@@ -166,10 +170,9 @@ body.travelling :is(#online,#netMessage){display:none}
  header h1,body.kou h1{font-size:clamp(13px,3.7vw,18px);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
  nav{right:var(--hud-right);top:var(--hud-top);gap:4px}
  nav button{width:44px;height:44px}
- #online,#netMessage{left:var(--hud-left);max-width:min(210px,49vw)}
- #online{top:calc(var(--hud-top) + 65px);min-height:39px}
- #netMessage{top:calc(var(--hud-top) + 108px)}
- #map,body.kou #map{left:var(--hud-left);top:calc(var(--hud-top) + 114px);bottom:auto;width:clamp(84px,26vmin,130px);height:auto;aspect-ratio:1}
+ #playerRoster{left:var(--hud-left);top:calc(var(--hud-top) + 65px);width:min(160px,42vw);max-height:66px;padding:4px 7px}
+ #playerNames{font-size:11px;line-height:1.5}
+ #map,body.kou #map{left:var(--hud-left);top:calc(var(--hud-top) + 139px);bottom:auto;width:clamp(76px,22vmin,116px);height:auto;aspect-ratio:1}
  #volumeControl{right:var(--hud-right);top:calc(var(--hud-top) + 51px);height:38px}
  #volumeControl input{width:clamp(60px,16vw,105px)}
  #campusPreview{right:var(--hud-right);top:calc(var(--hud-top) + 96px);height:44px;max-width:47vw;padding:0 11px;text-align:center}
@@ -186,16 +189,19 @@ body.travelling :is(#online,#netMessage){display:none}
  #run[data-held],#boost[data-held]{background:#ffde96;color:#14333c}
  #boost{display:none;right:calc(var(--hud-right) + var(--touch-button) + 6px)}
  body.driving #boost{display:flex}
- #touchCamera,#worldChatToggle{
+ #touchCamera{
   position:fixed;top:auto;min-height:44px;width:auto;border-radius:11px;padding:0 11px;
  }
  #touchCamera{display:flex;right:var(--hud-right);bottom:calc(var(--hud-bottom) + var(--touch-button) + 9px)}
- #worldChatToggle{left:var(--hud-left);bottom:calc(var(--hud-bottom) + var(--touch-stick) + 8px)}
- #action{bottom:calc(var(--hud-bottom) + max(var(--touch-stick),var(--touch-button) + 53px) + 48px);max-width:78vw;min-height:44px;text-align:center}
+ #worldChatPreview{left:var(--hud-left);bottom:calc(var(--hud-bottom) + var(--touch-stick) + 8px);width:min(168px,44vw);padding:5px 7px}
+ #worldChatRecent{font-size:11px}
+ #worldChatRecent p:nth-last-child(n+3){display:none}
+ #worldChatToggle{font-size:11px;min-height:38px}
+ #action{bottom:calc(var(--hud-bottom) + var(--touch-stick) + 115px);max-width:78vw;min-height:44px;text-align:center}
  body.driving #speed{bottom:calc(var(--hud-bottom) + var(--touch-stick) + 6px)}
- #campusNotice{left:var(--hud-left);top:calc(var(--hud-top) + 121px + clamp(84px,26vmin,130px));right:auto;bottom:auto;font-size:9px;max-width:min(160px,44vw)}
+ #campusNotice{left:var(--hud-left);top:calc(var(--hud-top) + 146px + clamp(76px,22vmin,116px));right:auto;bottom:auto;font-size:9px;max-width:min(160px,44vw)}
  body:is(.riding,.driving,.travelling) #touchCamera,body.travelling #boost{display:none}
- body.riding #worldChatToggle,body.travelling #worldChatToggle{bottom:var(--hud-bottom)}
+ body.riding #worldChatPreview,body.travelling #worldChatPreview{bottom:var(--hud-bottom)}
  dialog{max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));overflow:auto}
  dialog button{min-height:44px}
  #kouList{height:clamp(76px,20dvh,230px)}
@@ -205,7 +211,10 @@ body.travelling :is(#online,#netMessage){display:none}
 }
 @media (max-height:480px) and (orientation:landscape){
  body{--touch-stick:84px;--touch-button:48px}
- #map,body.kou #map{top:calc(var(--hud-top) + 108px);width:76px}
+ #map,body.kou #map{left:calc(var(--hud-left) + min(160px,42vw) + 8px);top:calc(var(--hud-top) + 65px);width:76px}
+ #worldChatPreview{width:min(150px,35vw)}
+ #worldChatRecent p:nth-last-child(n+2){display:none}
+ #action{bottom:calc(var(--hud-bottom) + 66px);max-width:48vw}
  #campusNotice{display:none}
  body.driving #speed{bottom:var(--hud-bottom);font-size:15px;padding:8px 13px}
  #journeyPanel{bottom:var(--hud-bottom,12px)!important}
@@ -226,9 +235,12 @@ body.travelling :is(#online,#netMessage){display:none}
  <button id="music" class="glass" title="Müziği aç / kapat (M)" aria-label="Müzik" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-3v12M9 10l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/><path class="slash" d="M3 3l18 18" stroke-width="2.5"/></svg></button>
  <button id="full" class="glass" title="Tam ekran (F)" aria-label="Tam ekran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
 </nav>
-<button type="button" id="online" class="glass" title="Ortak dünyaya katıl" aria-pressed="false">Çevrim içi oyna</button>
+<aside id="playerRoster" class="glass" aria-label="Oyuncular" hidden><ul id="playerNames"></ul></aside>
 <div id="netMessage" class="glass" role="status" hidden></div>
-<button type="button" id="worldChatToggle" class="glass" hidden>Sohbet · T</button>
+<aside id="worldChatPreview" class="glass" aria-label="Son sohbet mesajları" hidden>
+ <div id="worldChatRecent"></div>
+ <button type="button" id="worldChatToggle" aria-controls="worldChat">Sohbet yaz</button>
+</aside>
 <dialog id="joinGame" aria-labelledby="joinTitle">
 <h2 id="joinTitle" tabindex="-1" autofocus>Oyuncu adını seç</h2>
  <form id="joinForm">
@@ -236,6 +248,11 @@ body.travelling :is(#online,#netMessage){display:none}
   <input id="playerName" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="go" required>
   <button type="submit">Oyuna başla</button>
  </form>
+</dialog>
+<dialog id="connectionGate" aria-labelledby="connectionTitle">
+ <h2 id="connectionTitle">Sunucu bağlantısı</h2>
+ <p id="connectionStatus" role="status"></p>
+ <a id="connectionLink" href="https://ban-ban-sos.onrender.com/" hidden>Çevrim içi oyunu aç</a>
 </dialog>
 <dialog id="worldChat" aria-labelledby="worldChatTitle">
  <h2 id="worldChatTitle">Ortak sohbet</h2>

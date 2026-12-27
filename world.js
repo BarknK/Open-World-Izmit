@@ -69,6 +69,24 @@ const World=(()=>{
   }
   return {trams,bus};
  }
+ function vehicleAtTime(samples,time){
+  if(!samples.length)return null;
+  const index=samples.findIndex(sample=>sample.at>=time);
+  if(index===0)return samples[0];
+  const newer=samples[index<0?samples.length-1:index];
+  if(index<0)return newer;
+  const older=samples[index-1];
+  const distance=Math.hypot(newer.x-older.x,newer.z-older.z);
+  if(distance>12||newer.at-older.at>.55)return newer;
+  const blend=(time-older.at)/(newer.at-older.at);
+  const turn=wrap(newer.angle-older.angle+Math.PI,2*Math.PI)-Math.PI;
+  return {
+   x:older.x+(newer.x-older.x)*blend,
+   z:older.z+(newer.z-older.z)*blend,
+   speed:older.speed+(newer.speed-older.speed)*blend,
+   angle:older.angle+turn*blend
+  };
+ }
  function stepBus(bus,dt,clearance,spawnClear){
   if(bus.phase==='stop'){
    bus.wait=Math.max(0,bus.wait-dt);
@@ -108,6 +126,6 @@ const World=(()=>{
    return {x:x+(b-x)*q,z:z+(c-z)*q,angle:Math.atan2(b-x,c-z)+(reverse?Math.PI:0),speed:progress>=length?0:speed};
   };
  }
- return {rings,scale,wrap,tram,transitAt,stepBus,path,box,carBox,gap,touchesCircle,blockedByCar};
+ return {rings,scale,wrap,tram,transitAt,vehicleAtTime,stepBus,path,box,carBox,gap,touchesCircle,blockedByCar};
 })();
 if(typeof module!=='undefined')module.exports=World;

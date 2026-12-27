@@ -4,6 +4,9 @@ const view = $('view');
 const hasMediaQuery=typeof matchMedia==='function';
 const touchHardware=hasMediaQuery?matchMedia('(any-pointer:coarse)'):null;
 const touchLayout=hasMediaQuery?matchMedia('(any-pointer:coarse), (max-width:830px), (max-height:480px) and (orientation:landscape)'):null;
+const lowPower=!!touchHardware?.matches||
+  (typeof navigator!=='undefined'&&(navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4));
+let renderScale=1,frameWindow=0,frameCount=0,fastWindows=0;
 const T = THREE;
 const pi = Math.PI, tau = 2 * pi;
 const clamp = T.MathUtils.clamp;
@@ -26,12 +29,27 @@ try {
 }
 function resize() {
   const width=view.clientWidth||innerWidth,height=view.clientHeight||innerHeight;
-  const pixelLimit=touchHardware?.matches?Math.sqrt(950000/(width*height)):1850/width;
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,pixelLimit));
+  const pixelLimit=lowPower?Math.sqrt(950000/(width*height)):1850/width;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,pixelLimit)*renderScale);
   renderer.setSize(width,height,false);
   camera.aspect=width/height;
   camera.updateProjectionMatrix();
   document.body.classList.toggle('touch-ui',!!touchLayout?.matches);
+}
+function adjustRenderScale(elapsed){
+  if(elapsed<=0||elapsed>.25||document.hidden)return;
+  frameWindow+=elapsed;
+  frameCount++;
+  if(frameWindow<1.8)return;
+  const fps=frameCount/frameWindow;
+  frameWindow=frameCount=0;
+  fastWindows=fps>=56?fastWindows+1:0;
+  const next=fps<43?Math.max(.55,renderScale-.12):
+    fastWindows>=4?Math.min(1,renderScale+.08):renderScale;
+  if(next===renderScale)return;
+  renderScale=next;
+  fastWindows=0;
+  resize();
 }
 resize();
 window.addEventListener('resize',resize);
@@ -42,7 +60,7 @@ const sun = new T.DirectionalLight(0xffe2ac,2.16);
 scene.add(sun,sun.target);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera,{left:-38,right:38,top:38,bottom:-38,near:1,far:145});
-const shadowSize=touchHardware?.matches?1024:2048;
+const shadowSize=lowPower?1024:2048;
 sun.shadow.mapSize.set(shadowSize,shadowSize);
 sun.shadow.bias = -.00022;
 sun.shadow.normalBias = .035;
@@ -146,6 +164,7 @@ function lettering(parent,word,bg,fg,x,y,z,w,h) {
 function batch(root,dynamic=false,targetScene=scene) {
   root.updateMatrixWorld(true);
   const batches = new Map();
+  const actorGroups=new Map();
   root.traverse(m=>{
     if(!m.isMesh || m.material!==matte) return;
     const x=m.matrixWorld.elements[12],z=m.matrixWorld.elements[14];
@@ -168,27 +187,47 @@ function batch(root,dynamic=false,targetScene=scene) {
     });
     if(dynamic) {
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      const owners=targetScene===scene?null:parts.map(m=>{
-        let owner=m;
+      mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+      const groups=new Map();
+      for(let i=0;i<parts.length;i++){
+        const part=parts[i];
+        let owner=part;
         while(owner.parent!==root)owner=owner.parent;
-        return owner;
-      });
+        if(!actorGroups.has(owner))actorGroups.set(owner,{owner,near:false});
+        if(!groups.has(owner))groups.set(owner,[]);
+        groups.get(owner).push({part,index:i});
+      }
+      const entries=Array.from(groups,([owner,items])=>({actor:actorGroups.get(owner),items}));
+      const originalColors=mesh.instanceColor.array.slice();
+      let previousSlots=[];
       updates.push(()=>{
-        if(owners){
-          let count=0;
-          for(let i=0;i<parts.length;i++){
-            const p=owners[i].position;
-            if(Math.abs(p.x-pos.x)>105||Math.abs(p.z-pos.z)>105)continue;
-            mesh.setMatrixAt(count,parts[i].matrixWorld);
-            mesh.setColorAt(count,parts[i].userData.campusColor);
+        let count=0,colorsChanged=false;
+        const colors=mesh.instanceColor.array;
+        for(const {actor,items} of entries){
+          if(!actor.near)continue;
+          for(const {part,index} of items){
+            mesh.setMatrixAt(count,part.matrixWorld);
+            if(previousSlots[count]!==index){
+              colors[count*3]=originalColors[index*3];
+              colors[count*3+1]=originalColors[index*3+1];
+              colors[count*3+2]=originalColors[index*3+2];
+              previousSlots[count]=index;
+              colorsChanged=true;
+            }
             count++;
           }
-          mesh.count=count;
+        }
+        mesh.count=count;
+        if(!count)return;
+        if(colorsChanged){
+          mesh.instanceColor.clearUpdateRanges();
+          mesh.instanceColor.addUpdateRange(0,count*3);
           mesh.instanceColor.needsUpdate=true;
-        }else parts.forEach((m,i)=>mesh.setMatrixAt(i,m.matrixWorld));
+        }
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceMatrix.addUpdateRange(0,count*16);
         mesh.instanceMatrix.needsUpdate=true;
       });
-      if(owners)for(const m of parts)m.userData.campusColor=new T.Color(m.userData.tint);
     }
   }
   if(!dynamic) {
@@ -199,7 +238,12 @@ function batch(root,dynamic=false,targetScene=scene) {
     root.clear();
   }
   return ()=>{
-    root.updateMatrixWorld(true);
+    const range=lowPower?85:108;
+    for(const actor of actorGroups.values()){
+      const p=actor.owner.position;
+      actor.near=Math.abs(p.x-pos.x)<range&&Math.abs(p.z-pos.z)<range&&Math.abs(p.y-pos.y)<20;
+      if(actor.near)actor.owner.updateMatrixWorld(true);
+    }
     updates.forEach(update=>update());
   };
 }
@@ -983,7 +1027,7 @@ function toggleCamera(){
 }
 $('touchCamera').onclick=toggleCamera;
 window.addEventListener('keydown',e=>{
-  if(Online.chatOpen()||$('joinGame').open)return;
+  if(!Online.canPlay()||Online.chatOpen()||$('joinGame').open)return;
   if(e.code==='KeyT'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!document.querySelector('dialog[open]')){Online.openChat();return;}
   if($('campusPlan').open){if(e.code==='KeyH'&&e.target!==$('kouSearch')&&!e.repeat)$('campusPlan').close();return;}
   if(e.target===musicVolume||e.ctrlKey||e.metaKey||e.altKey) return;
@@ -1156,7 +1200,11 @@ function control(dt,t) {
   }
 }
 const map=$('map').getContext('2d');
+let lastMapDraw=-Infinity;
 function drawMap() {
+  const now=performance.now();
+  if(now-lastMapDraw<75)return;
+  lastMapDraw=now;
   const area=floorIndex>=0?'Analiz · '+(floorIndex+1)+'. Kat':pos.z< -666?'Milli İrade Meydanı':
     Math.abs(pos.z+schoolS)<13?'Analiz Özel Öğretim':pos.z< -405?'Cengiz Topel Caddesi':
     pos.z< -270?'Cumhuriyet Caddesi':pos.x>151?'1 Mart Vapur İskelesi':pos.x>118?'Nazmi Oğuz Parkı':
@@ -1252,9 +1300,11 @@ function createCampusScene(){
  const drive=campus.userData.drive=new CampusDrive(campus,crowd,actors.filter(a=>a.model));
  const update=batch(crowd,true,campus);
  campus.remove(crowd);
+ let lastShadowFrame=-Infinity;
  campus.userData.updateCrowd=(dt,t)=>{
   const sun=campus.userData.sun;
-  if(sun.target.position.distanceTo(pos)>12){
+  if(sun.target.position.distanceTo(pos)>12&&time-lastShadowFrame>(lowPower?.29:.17)){
+   lastShadowFrame=time;
    sun.position.set(pos.x+33,pos.y+62,pos.z+24);
    sun.target.position.copy(pos);
    renderer.shadowMap.needsUpdate=true;
@@ -1264,7 +1314,10 @@ function createCampusScene(){
   for(const actor of actors){
    const p=(actor.model?.root||actor.root).position;
    if(drive.recover(actor,dt))continue;
-   if(Online.active()||Math.abs(pos.x-p.x)<110&&Math.abs(pos.z-p.z)<110)actor.update(dt,t,pos);
+   const sample=Online.active()&&actor.track?actor.track(t):null;
+   const location=sample||p;
+   if(Math.abs(pos.x-location.x)<114&&Math.abs(pos.z-location.z)<114)actor.update(dt,t,pos,sample);
+   else if(sample)p.set(sample.x,Umuttepe.alt(sample.x,sample.z)+.045,sample.z);
   }
   update();
  };
@@ -1361,7 +1414,10 @@ function finishTransit(){
 }
 $('journeyExit').onclick=finishTransit;
 function render(now){
-  const dt=Math.min(.065,(now-last)/1000);
+  if(!Online.canPlay()){last=now;requestAnimationFrame(render);return;}
+  const elapsed=(now-last)/1000;
+  adjustRenderScale(elapsed);
+  const dt=Math.min(.065,elapsed);
   last=now; time+=dt;
   Online.update(dt,time);
   const worldTime=Online.clock();
@@ -1374,7 +1430,7 @@ function render(now){
   if(campusActive){
  const drive=campusScene.userData.drive;
  if(!$('environmentDialog').open&&!$('campusPlan').open&&!Online.chatOpen()){
-  if(Online.riding())Online.follow();else if(drive.driving)drive.step(dt);else control(dt,time);
+  if(Online.riding())Online.follow(dt);else if(drive.driving)drive.step(dt);else control(dt,time);
  }
  campusScene.userData.updateCrowd(dt,worldTime);
  $('action').hidden=!TransitWP07.near(pos);$('action').textContent='R · 33 İzmit dönüş otobüsüne bin';
