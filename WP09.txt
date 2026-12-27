@@ -1,0 +1,54 @@
+İZMİT • UMUTTEPE     /     WP09
+27 Aralık 2026
+
+Çalıştırma
+ZIP’i tamamen çıkartıp izmit.html dosyasını WebGL açık bir tarayıcıda aç.
+Harita, bina ve yükseklik verileri arşivdedir. Açılışta harita servisine istek gönderilmez.
+
+Ulaşım
+• İzmit’te H → Alemdar durağına git. 33 durunca R veya sarı biniş düğmesi. Yolculuk sonunda Varışta in → KOÜ Hastane.
+• Hızlı seyahat düğmesi doğrudan Umuttepe Peronlar’a götürür. İzmit’e hızlı dön, önceki şehir konumunu geri getirir.
+• Kampüste H veya mini harita → adı ara ya da binayı haritada seç → İşaretle veya Hızlı git. İşaret mesafesi yatay ve kuş uçuşudur. Merkez mavi, seçili hedef turuncu gösterilir.
+• Otobüsle dönüş için Umuttepe Peronlar’ı seç, peronda R’ye bas. Dönüşte Fevziye yakınındaki temsili merkez konumuna inilerek şehir sahnesine geçilir.
+• WASD veya oklar yürütür. Shift koşturur. Sürükle veya Q/E ile dön. C kamera değiştirir. Dokunmatik çubuk ve etkileşim düğmesi kullanılabilir.
+
+Ölçek ve sınır
+Güncel oyun, kaynak yatay mesafelerini %72 ölçeğe indirir. Haritada kuş uçuşu mesafeler ve ölçek çubuğu oyun metresi gösterir. Eğimleri korumak için yüzeyin 389 m referansına göre yükseklik farkı da aynı katsayıyla çarpılır. Rakım göstergesi yaklaşık kaynak yüksekliğini verir. Karakterler, araçlar ve bina yükseklikleri korunur. A ve B kapıları arasında duvar ve peron yerleşimi temsilidir.
+
+Kaynak harita bilgisi
+Yerel WGS84 azimutal eşit uzaklık projeksiyonunun merkezi 40.8240889 N, 29.9209926 E. X doğuya, Z güneye gider. Y metre cinsinden yüzey yüksekliğidir. Aşağıdaki ölçüler sıkıştırma öncesine aittir. Görseldeki çizgi yaklaşık 1,24 km² alan çevreliyor. Genişlik yaklaşık 1,59 km, kuzey-güney açıklığı 1,22 km. Kenar çizgisi ekran görüntüsündeki kırmızı konturdan, yol ve kavşaklar referans alınarak çıkarıldı. Resmî parsel sınırı değildir. Kullanıcının görseli oyun dokusu olarak dağıtılmıyor.
+Sınırı kesen yapılarda bina içindeki temsili seçim noktasının içeride olup olmadığına bakıldı. Seçilen bina tabanı bölünmeden korundu. Yollar sınırda kesildi. İzmit’in mevcut ölçeği ve sıkıştırılmış 54 saniyelik kabin yolculuğu korundu. Hat 33 ara durakları seçkidir. Kabin manzarası ve merkez durağı temsilidir.
+
+Kaynaklar ve doğruluk
+• © OpenStreetMap contributors, ODbL 1.0. https://www.openstreetmap.org/copyright
+  OSM API 0.6 verisi https://api.openstreetmap.org/api/0.6/map.json?bbox=29.905,40.809,29.942,40.836
+  Yerleşke kaydı https://www.openstreetmap.org/way/228871574
+  umuttepe-osm.js, işlenmiş harita verisini okunabilir düzenlenebilir biçimde içerir. Harita veri tabanı ve OSM geometrilerinden türetilen yerleşim verileri için https://opendatacommons.org/licenses/odbl/1-0/
+  Bina listesinde id OSM kaydı, n ad, k tür, h yükseklik, src yükseklik kaynağı, r dış ve iç halkalar, c seçim noktasıdır. door ve go oyun için hesaplanmış yaklaşık giriş ve hedeflerdir. OSM’deki 132 bina tabanı, 313 yol/patika parçası ve 46 yüzey alanı kullanıldı. 115 yapının adı kayıtlıdır. Diğerlerine kurum adı verilmedi. Yüksekliklerin 96’sı height alanından, 3’ü kat başına 3 m kabulüyle, 33’ü tür ve alana göre tahminle belirlendi. Yamaçlarda yapılar temel üzerine oturur. Renkler, pencere düzeni, kapılar, saçaklar, bitki konumları, durak donanımı, bazı yol genişlikleri ve sokak mobilyaları temsilidir. Adlardaki güncellik ve her binanın ölçüsü sahada kontrol edilmedi. İç mekân modellenmedi.
+• KBB hat 33, https://www.kocaeli.bel.tr/hatlar/33/bati-terminali-umuttepe-otobus-sefer-saatleri-ve-duraklari
+  Alemdar Kuzey Yan Yol 80067, KOÜ Hastane 80215, Umuttepe Peronlar 41003, Fevziye Kuzey Yan Yol 1 80337. KOÜ Hastane ve Umuttepe Peronlar için KBB’nin bağlantılarındaki koordinatlar kullanıldı. Güncel oyunda 33 peronu A Kapısı dışına taşındı. Durak işaretleri kaynak koordinatlarından farklıdır. Navigasyon ve canlı sefer bilgisi amacı taşımaz.
+• Copernicus DEM GLO-30, N40 E029, https://registry.opendata.aws/copernicus-dem/
+  umuttepe-dem.js yaklaşık 30 m kaynak çözünürlüğündeki sayısal yüzey modelinden türetildi. 6 m üçgen ağ için ara değerler hesaplandı ve yüzey yumuşatıldı. Ara değerler yeni ölçüm değildir. Bitki ve çatı etkileri, merdivenler, kısa rampalar, yol şevleri ve bina temellerinde farklılıklar olabilir. Mini harita ve yerleşke planında eş yükselti aralığı 10 m.
+  Yükseklik lisansı ve bildirimler License-COPDEM-30.pdf içindedir.
+  produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+  The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+
+Kontroller
+Önceki sürümde başsız Chromium / yazılımsal WebGL ile yerleşke, harita ve fakülte görüntülendi. Otobüs testi simülasyon saatini programla ilerleterek yapıldı. İzmit haritasından durak, durmadan önce biniş engeli, biniş, erken iniş engeli, hastaneye iniş, arazi üzerinde yürüyüş, perona dönüş ve İzmit’e iniş kontrol edildi. Hızlı gidiş ve dönüşte önceki şehir konumu kontrol edildi. Dar ekran görünümü tarayıcıda incelendi. Gerçek telefon, farklı GPU ve kesintisiz uzun süreli performans ölçülmedi.
+Bina çarpışmaları ve sınır kontrolleri örnek noktalarla test edildi. 1 m yatay ızgarada peronlardan 145 hedefin çevresine erişim bulundu. Bu, yol dışı yürüyüşü de içerir. Her güzergâh fiziksel olarak yürünmedi. WP06 ve WP07 kaynak notları eski sürümlerin kayıtlarıdır.
+
+Görsel güncelleme
+• Hastane, merkez kütüphane, mühendislik ve B Kapısı cepheleri Google Maps fotoğraflarından gözlemlenerek 3B parçalarla modellendi. Görüntüler oyun dosyalarına eklenmedi.
+  Hastane: https://www.google.com/maps/search/Kocaeli+Üniversitesi+Umuttepe+Hastanesi
+  Kütüphane: https://www.google.com/maps/search/Kocaeli+Üniversitesi+Merkez+Kütüphanesi
+  Mühendislik: https://www.google.com/maps/search/Kocaeli+Üniversitesi+Umuttepe+Mühendislik+Fakültesi
+  B Kapısı ve duvar: https://www.google.com/maps/search/Kocaeli+Üniversitesi+Umuttepe+Yerleşkesi+B+Kapısı
+• OSM bina tabanları ve DEM korunur. Diğer cepheler, A Kapısı çevresindeki duvar ve duvarların devamı yaklaşık modellenmiştir. Banklar, bitkiler ve yaya hareketleri simülasyon için yerleştirilmiştir.
+
+Kampüste sürüş ve yeni çevre detayları
+• V veya “Araca bin” en yakın uygun yolda sürüşü başlatır. W ve S gaz ve geri vites, A ve D direksiyon, Boşluk fren, V araçtan inme işlevini görür. Dokunmatik ekranda çubuğu ve Fren düğmesini kullan. H ile hedef işaretleyebilirsin. Hızlı seyahat yaya moduna döndürür.
+• Lojman olarak kayıtlı 41 yapı ve bu bölgenin iç yolları oyun sahnesinden çıkarıldı. Orijinal OSM kaynak verisi arşivde duruyor. Kampüs trafiği iki yönlü ring güzergâhını izler.
+• A Kapısı, kavşak, yemekhane, Teknoloji Fakültesi, kütüphane ve yakın çevresindeki ek mimari ayrıntılar temsili. Öğrenci yemekhanesi, Sosyal Tesisler içindeki bir blokta gösteriliyor. Piknik, uçurtma ve hayvan konumları oyun için seçildi.
+
+Ortak dünya güncellemesi
+• Güncel yayın ve kapasite ayarları README.md dosyasında. Sunucu bağlantısı otomatik kurulur. Kampüste G ile yolcu olarak binebilir, W ve Shift ile hızlanabilirsin. Çimen ve asfalt aynı sürüş ayarlarını kullanır.

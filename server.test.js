@@ -1,0 +1,57 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {once}=require('node:events');
+const {createServer,playerLimit}=require('./server');
+
+test('Capacity reserve, state sharing, rides, timeout and static allowlist',async t=>{
+ let time=10000;
+ assert.equal(playerLimit('20'),18);
+ assert.equal(playerLimit(undefined),null);
+ const server=createServer(()=>time,20);
+ server.listen(0,'127.0.0.1');
+ await once(server,'listening');
+ t.after(()=>server.close());
+ const base='http://127.0.0.1:'+server.address().port;
+ const pose={zone:'campus',x:1,y:389,z:-8,angle:.8,floor:-1,car:false};
+ const send=(token,body=pose,path='/api/sync',extra={})=>fetch(base+path,{
+  method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,pose:body,...extra})
+ });
+ assert.equal((await fetch(base+'/')).status,200);
+ assert.equal((await fetch(base+'/online.js')).status,200);
+ assert.equal((await fetch(base+'/server.js')).status,404);
+ assert.equal((await send(null,{...pose,x:'wrong'})).status,400);
+ const joins=await Promise.all(Array.from({length:18},()=>send(null).then(r=>r.json())));
+ assert.equal(new Set(joins.map(p=>p.id)).size,18);
+ assert.equal((await send(null)).status,409);
+ assert.equal((await send('unknown')).status,401);
+ const [a,b]=joins;
+ await send(a.token,{...pose,x:15,car:true});
+ const snapshot=await (await send(b.token)).json();
+ assert.equal(snapshot.players.length,18);
+ const other=snapshot.players.find(p=>p.id===a.id);
+ assert.equal(other.x,15);assert.equal(other.car,true);
+ assert.equal(other.token,undefined);
+ assert.equal(snapshot.traffic.ring.length,24);
+ const passenger=(id,body=pose)=>send(id,body,'/api/sync',{ride:a.id}).then(r=>r.json());
+ assert((await passenger(b.token)).denied);
+ const next={...pose,x:16};
+ for(const peer of joins.slice(1,4))assert.equal((await passenger(peer.token,next)).ride,a.id);
+ assert((await passenger(joins[4].token,next)).denied);
+ time+=100;
+ const hit={id:5,x:21,z:-8,dx:2.5,dz:0};
+ await send(a.token,{...pose,car:true,x:21,speed:8},'/api/sync',{hits:[hit]});
+ const view=await passenger(b.token,next);
+ assert.equal(view.players.find(p=>p.id===b.id).x,21);
+ assert.equal(view.hits[0].dx,2.5);
+ assert.notDeepEqual(view.traffic.ring,snapshot.traffic.ring);
+ const observer=await (await send(joins[5].token)).json();
+ assert.deepEqual(view.hits,observer.hits);
+ assert.deepEqual(view.traffic,observer.traffic);
+ await send(a.token,pose,'/api/leave');
+ assert.equal((await passenger(b.token,next)).ride,null);
+ assert.equal((await send(a.token)).status,401);
+ assert.equal((await (await send(null)).json()).id,a.id);
+ time+=16000;
+ assert.equal((await (await send(null)).json()).players.length,1);
+});

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>İzmit • Yürüyüş Yolu</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;user-select:none;font:15px "Segoe UI",Arial,sans-serif;color:white;background:#b7deef;touch-action:none}
+#view{display:block;width:100vw;height:100dvh;cursor:grab}
+#view:active{cursor:grabbing}
+.glass{background:rgba(13,36,47,.86);box-shadow:0 4px 18px #0f273b22,inset 0 0 0 1px #ffffff28;backdrop-filter:blur(12px)}
+header,nav,footer,#map,#stick,#run,#error{position:fixed}
+header,nav,footer,button{display:flex;align-items:center}
+header{top:23px;left:24px;border-radius:19px;gap:14px;padding:13px 21px 14px 15px;pointer-events:none}
+header span{display:grid;place-items:center;border-radius:50%;width:41px;height:41px;background:#f7c662;color:#112f36}
+small{display:block;color:#ffda8f;font-weight:700;font-size:10.5px;letter-spacing:2.1px;margin-bottom:2px}
+h1{font-size:21px;margin:0;letter-spacing:-.55px;line-height:1.18}
+nav{right:24px;top:24px;gap:9px}
+button{border:none;justify-content:center;cursor:pointer;color:white;width:46px;height:46px;border-radius:50%;padding:0}
+button:hover,button:focus-visible{outline:2px solid #fff9}
+button[aria-pressed=true]{color:#ffda8f}
+svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#music[aria-pressed=true] .slash{display:none}
+#map{bottom:24px;left:24px;width:154px;height:154px;border-radius:50%;border:4px solid #17333c;box-shadow:0 4px 14px #13232444;pointer-events:none}
+footer{bottom:26px;left:50%;transform:translateX(-50%);border-radius:16px;gap:19px;padding:11px 16px;white-space:nowrap;font-size:13px;font-weight:500;pointer-events:none;transition:opacity .5s}
+footer.walking{opacity:.45}
+@media(prefers-reduced-motion:reduce){footer{transition:none}}
+footer span{display:flex;align-items:center;gap:4px}
+kbd{border-radius:5px;min-width:21px;text-align:center;background:#ffffff21;border:1px solid #ffffff4d;padding:3px 5px;font:600 12px "Segoe UI",sans-serif}
+kbd:last-of-type,footer svg{margin-right:4px}
+#stick,#run{display:none}
+#error{inset:30% 10% auto;text-align:center;padding:22px;background:#132b33;border-radius:16px}
+#places{position:fixed;right:22px;top:80px;border-radius:16px;padding:8px}
+#places button{width:100%;justify-content:flex-start;background:transparent;height:40px;border-radius:10px;padding:0 12px;gap:9px;font:inherit}
+#places button:hover{background:#ffffff1c;outline:0}
+#places kbd{color:#ffda8f}
+@media(max-width:540px){header span{display:none}header{max-width:calc(100vw - 164px)}h1{font-size:15px}#places{right:10px;top:65px}}
+@media(pointer:coarse),(max-width:830px){
+ header{top:12px;left:12px;padding:10px 13px;gap:9px}h1{font-size:17px}small{font-size:9px}header span{width:33px;height:33px}
+ nav{top:13px;right:12px;gap:6px}button{width:39px;height:39px}
+ footer{display:none}
+ #map{left:14px;top:87px;width:100px;height:100px;border-width:3px}
+ #stick{display:grid;place-items:center;bottom:25px;left:25px;border-radius:50%;width:112px;height:112px;background:#152c395e;border:2px solid #fffc}
+ #stick i{width:47px;height:47px;border-radius:50%;background:#fffc;box-shadow:0 3px 10px #0003}
+ #run{display:flex;bottom:34px;right:28px;width:64px;height:64px;font-size:16px;font-weight:bold}
+}
+@media(max-height:450px){#map{width:76px;height:76px;top:78px}#stick{height:92px;width:92px;bottom:10px}}
+#map{cursor:pointer;pointer-events:auto}
+#action,#levels{position:fixed;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;height:auto;min-height:42px;padding:10px 18px;border-radius:14px;font:600 15px "Segoe UI",sans-serif}
+#action{bottom:95px;background:#ffda8f;color:#18343c;box-shadow:0 3px 16px #0003}
+#levels{top:24px}
+body:has(#levels:not([hidden])) footer{display:none}
+[hidden]{display:none!important}
+dialog{color:#eff9f5;background:#102e39;border:1px solid #ffffff40;padding:22px;border-radius:21px;width:min(480px,94vw);max-height:90dvh;box-shadow:0 14px 80px #0005;touch-action:pan-y}
+dialog::backdrop{background:#06191ec2;backdrop-filter:blur(4px)}
+dialog h2{margin:0 42px 14px 0;font-size:22px}
+dialog button{border-radius:10px;background:#ffffff14;color:white;font:inherit;width:auto;height:auto;min-height:40px;padding:8px 13px;text-align:left}
+dialog .close{position:absolute;top:15px;right:16px;width:36px;height:36px;min-height:0;border-radius:50%;font-size:22px}
+#places{inset:0;margin:auto;width:min(990px,96vw);padding:21px}
+#places .close{width:36px;justify-content:center}
+#atlas{display:block;width:100%;border-radius:13px;cursor:pointer}
+#destinations,#floorList{display:grid;gap:6px;margin-top:12px}
+#destinations{grid-template-columns:repeat(3,1fr)}
+#destinations button,#floorList button{justify-content:start}
+#floorList button.current{background:#ffda8f;color:#17333c}
+#choices{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0}
+#messages{max-height:34dvh;overflow:auto;user-select:text;line-height:1.48}
+#messages p{padding:11px 14px;border-radius:13px;background:#ffffff12;margin:5px 0 9px;width:fit-content;max-width:92%}
+#messages .mine{margin-left:auto;background:#116c73}
+#chatForm{display:flex;gap:7px}
+#chatForm input{flex:1;min-width:0;border:0;border-radius:10px;padding:12px;font:16px "Segoe UI",sans-serif}
+#chatForm button{background:#ffda8f;color:#102e39;font-weight:700}
+@media(max-width:720px){
+ #levels{top:81px;left:auto;right:12px;transform:none;padding:8px 11px}
+ #action{bottom:158px;font-size:14px}
+ #destinations{grid-template-columns:repeat(2,1fr)}
+ #places{padding:14px}
+ #places button{font-size:13px;padding:5px}
+ #map{top:97px}
+}
+#volumeControl{position:fixed;right:24px;top:80px;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:14px;font-size:12px;touch-action:auto}
+#volumeControl input{width:92px;accent-color:#ffda8f;touch-action:auto}
+#volumeControl input:focus-visible{outline:2px solid white;outline-offset:3px}
+#volumeControl output{min-width:32px;text-align:right}
+@media(pointer:coarse),(max-width:830px){#volumeControl{right:12px;top:60px}}
+body:has(#levels:not([hidden])) #volumeControl{top:132px}
+#campusPreview{position:fixed;top:124px;right:24px;width:auto;height:39px;border-radius:13px;padding:0 15px;font:600 14px "Segoe UI",sans-serif;color:#ffdf98}
+#campusNotice{position:fixed;bottom:4px;right:6px;background:#102e39d9;color:#eee8d9;font-size:11px;border-radius:5px;padding:3px 7px}
+body.kou header{max-width:min(48vw,430px)}
+body.kou h1{font-size:17px}
+body:has(#levels:not([hidden])) #campusPreview,body.travelling :is(#campusPreview,#map,#run,#stick,footer,header,#campusNotice){display:none}
+#journeyPanel{border-radius:18px;width:min(430px,92vw)}
+#journeyExit{margin:12px auto 0;border-radius:12px;background:#ffda8f;color:#193840;width:170px;font-weight:bold}
+#journeyExit:disabled{opacity:.55}
+#campusPlan{width:min(1040px,95vw);max-height:95dvh}
+.kouGrid{display:grid;grid-template-columns:1.72fr 1fr;gap:18px}
+#kouAtlas{display:block;width:100%;border-radius:14px;cursor:crosshair}
+#kouList{height:min(26vh,232px);overflow:auto;touch-action:pan-y;font-size:13px}
+#kouList button{margin-bottom:4px;justify-content:flex-start;width:100%}
+#kouList button:hover{background:#236662}
+#kouSearch{width:100%;padding:12px;border:none;border-radius:9px;font-size:16px}
+.directory{display:flex;flex-direction:column;gap:9px}
+#kouName{font-size:17px}
+.legend,#kouMeta{font:13px/1.5 "Segoe UI",sans-serif;color:#cbdfdd;margin-top:6px}
+.kouRow{display:flex;gap:7px}
+.kouRow button{flex:1}
+#kouGo{background:#ffda8f;color:#15363c;font-weight:bold}
+#kouClear{background:none;font-size:13px;text-decoration:underline}
+#campusPlan a,#campusNotice a{color:inherit}
+@media(pointer:coarse),(max-width:830px){#campusPreview{top:103px;right:12px;font-size:12px;height:35px}body.kou h1{font-size:14px}#campusNotice{font-size:9px}body.kou #map{top:134px}}
+@media(max-width:670px){.kouGrid{display:block}#campusPlan{padding:14px}#kouList{height:15vh}#kouAtlas{max-height:31vh;width:auto;max-width:100%;margin:auto}#kouSearch{margin-top:7px}.legend{font-size:11px}}
+@media(max-height:450px){body.kou #map{top:85px}#campusNotice{display:none}}
+#places #go33{background:#185859;color:#fff4d2;margin-top:9px;min-height:44px}
+#kouGo:disabled,#kouMark:disabled{opacity:.42}
+body.kou #location{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+body.kou header{max-height:105px}
+@media(max-width:540px){body.kou header{max-width:calc(100vw - 166px)}body.kou #location{font-size:13px}body.kou small{white-space:nowrap;font-size:8px}}
+#ride{position:fixed;top:222px;right:24px;min-width:132px;width:auto;padding:0 14px;border-radius:13px;height:40px;font-weight:bold;color:#12313c;background:#a8efdb}
+#ride[hidden],body.riding :is(#drive,#run,#stick,footer,#action),body.travelling #ride{display:none!important}
+body.riding #ride{top:174px}
+@media(pointer:coarse),(max-width:830px){#ride,body.riding #ride{top:188px;right:12px;font-size:12px}}
+#drive,#speed{display:none}
+body.kou:not(.travelling) #drive{display:flex;position:fixed;top:174px;right:24px;width:auto;min-width:132px;height:40px;padding:0 16px;border-radius:13px;background:#ffe0a1;color:#133439;font:700 14px "Segoe UI",sans-serif}
+body.driving #speed{display:block;position:fixed;bottom:32px;left:50%;transform:translateX(-50%);padding:10px 22px;border-radius:16px;font-size:22px;font-weight:700}
+body.driving footer{display:none}
+#drivingGuide{display:none}
+@media(min-width:831px) and (pointer:fine){
+ body.driving #drivingGuide{display:block;position:fixed;bottom:93px;left:50%;transform:translateX(-50%);padding:10px 16px;border-radius:12px;font-size:13px;white-space:nowrap}
+}
+@media(pointer:coarse),(max-width:830px){
+ body.kou:not(.travelling) #drive{right:12px;top:145px;font-size:13px;height:35px}
+ body.driving #speed{bottom:26px;font-size:16px;padding:8px}
+}
+#online,#netMessage{position:fixed;left:24px;top:108px;max-width:min(300px,44vw);border-radius:12px;padding:10px 15px;font:600 13px "Segoe UI",sans-serif}
+#online{height:auto;width:auto}
+#online[aria-pressed=true]{background:#12574c;color:#f5ffdb}
+#netMessage{top:151px;line-height:1.45}
+body.travelling :is(#online,#netMessage){display:none}
+@media(max-width:830px),(pointer:coarse){#online,#netMessage{left:12px;top:79px;font-size:12px;padding:7px 10px}#netMessage{top:113px;z-index:2}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="İzmit Yürüyüş Yolu üç boyutlu gezinti"></canvas>
+<header class="glass">
+ <span><svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg></span>
+ <div><small>İZMİT · KOCAELİ</small><h1 id="location">Yürüyüş Yolu</h1></div>
+</header>
+<nav>
+ <button id="travel" class="glass" aria-label="Şehir haritası" title="Harita (H)" aria-controls="places" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg></button>
+ <button id="music" class="glass" title="Müziği aç / kapat (M)" aria-label="Müzik" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-3v12M9 10l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/><path class="slash" d="M3 3l18 18" stroke-width="2.5"/></svg></button>
+ <button id="full" class="glass" title="Tam ekran (F)" aria-label="Tam ekran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+</nav>
+<button type="button" id="online" class="glass" title="Ortak dünyaya katıl" aria-pressed="false">Bağlanıyor…</button>
+<div id="netMessage" class="glass" role="status" hidden></div>
+<button id="campusPreview" class="glass">Umuttepe’ye hızlı git</button>
+<button id="ride" hidden>G · Yolcu ol</button>
+<button id="drive" title="W/S gaz ve geri vites, A/D direksiyon, Boşluk fren, Shift hızlan">V  ·  Araca bin</button>
+<output id="speed" class="glass">0 km/sa</output>
+<div id="drivingGuide" class="glass">W / S　Gaz ve geri vites　 ·　 A / D　Direksiyon　 ·　 Shift　Hızlan　 ·　 Boşluk　Fren　 ·　 H　Harita</div>
+<div id="campusNotice" hidden><span id="campusHeight"></span> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap katkıcıları</a> · Copernicus DEM</div>
+<dialog id="campusPlan" aria-labelledby="planTitle">
+<button id="kouClose" class="close" aria-label="Kapat">×</button>
+<small>KOCAELİ ÜNİVERSİTESİ • %72 ÖLÇEK</small>
+<h2 id="planTitle">Umuttepe</h2>
+<div class="kouGrid">
+<div><canvas id="kouAtlas" width="1200" height="960" aria-label="Yerleşke haritası"></canvas>
+<div class="legend">🔵 Konumun　🟠 Seçili yer　·　Kesikli çizgi kuş uçuşu mesafeyi gösterir. Eş yükselti aralığı 10 m.</div></div>
+<div class="directory">
+<input type="search" id="kouSearch" aria-label="Bina veya durak ara" placeholder="Fakülte, kütüphane, peron…" autocomplete="off">
+<div id="kouList"></div>
+<strong id="kouName"></strong><div id="kouMeta"></div>
+<div class="kouRow"><button id="kouMark">İşaretle</button><button id="kouGo">Hızlı git</button></div>
+<button id="kouClear">Hedefi kaldır</button>
+</div></div>
+<div class="legend">33 ile dönüş için Umuttepe Peronlar’ı seç. Arazi yaklaşık, cepheler ve girişler temsilidir. © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap katkıcıları</a> · ODbL · Copernicus GLO-30</div>
+</dialog>
+
+<div id="volumeControl" class="glass">
+ <label for="musicVolume">Ses</label>
+ <input id="musicVolume" type="range" min="0" max="100" step="1" value="29" aria-label="Müzik ses seviyesi">
+ <output id="volumeValue" for="musicVolume">29%</output>
+</div>
+<dialog id="places" aria-labelledby="atlasTitle">
+ <h2 id="atlasTitle">İzmit haritası</h2><button class="close" aria-label="Kapat">×</button>
+ <canvas id="atlas" width="1800" height="700" aria-label="Şehir planı ve konumun"></canvas>
+ <div id="destinations">
+ <button><kbd>1</kbd> Yürüyüş Yolu</button>
+ <button><kbd>2</kbd> Fevziye Durağı</button>
+ <button><kbd>3</kbd> Nazmi Oğuz Parkı</button>
+ <button><kbd>4</kbd> 1 Mart Vapur İskelesi</button>
+ <button><kbd>5</kbd> Analiz Özel Öğretim</button>
+ <button><kbd>6</kbd> Milli İrade Meydanı</button>
+ </div>
+ <button id="go33"><kbd>33</kbd>Alemdar durağına git · Umuttepe yönü</button>
+</dialog>
+<section id="journeyPanel" hidden class="glass" style="position:fixed;left:50%;bottom:18%;transform:translateX(-50%);z-index:20;padding:16px;max-width:90%;text-align:center">
+<strong id="route33">33 · Yolcu kamerası</strong><p>Temsili güzergâh · Zaman sıkıştırılmış</p><p id="journeyStatus" aria-live="polite"></p><progress id="journeyProgress" max="1" value="0"></progress><button id="journeyExit" disabled>Varışta in</button></section>
+
+<button id="levels" class="glass" hidden>Kat seç</button>
+<button id="action" hidden></button>
+<dialog id="environmentDialog" aria-labelledby="environmentTitle"><h2 id="environmentTitle"></h2><p id="environmentBody"></p><button id="environmentClose">Kapat</button></dialog>
+<dialog id="lift"><h2>Analiz · Asansör</h2><button class="close" aria-label="Kapat">×</button><div id="floorList"></div></dialog>
+<dialog id="chat"><button class="close" aria-label="Kapat">×</button><small id="subject"></small><h2 id="teacher"></h2>
+ <div id="messages" aria-live="polite"></div><div id="choices"></div>
+ <form id="chatForm"><input id="question" aria-label="Mesaj" placeholder="Bir şey sor…" autocomplete="off" maxlength="200" required><button>Gönder</button></form>
+</dialog>
+<canvas id="map" width="320" height="320" aria-label="Yakın çevre haritası"></canvas>
+<footer class="glass">
+ <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Yürü</span>
+ <span><kbd>Shift</kbd> Koş</span>
+ <span><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 2v8M5 10h14"/></svg>Sürükle ve bak</span>
+ <span><kbd>C</kbd> Kamera</span>
+ <span><kbd>H</kbd> Harita</span>
+</footer>
+<div id="stick"><i></i></div><button class="glass" id="run">Koş</button>
+<div id="error" hidden>Bu 3B sahne için WebGL gerekiyor. Chrome veya Edge’de donanım hızlandırmayı etkinleştirip sayfayı yenileyin.</div>
+<audio id="song" src="izmit.mp3" loop preload="auto"></audio>
+<script src="three.min.js"></script>
+<script src="binalar.js"></script>
+<script src="sahil.js"></script>
+<script src="yayalar.js"></script>
+<script src="analiz.js"></script>
+<script src="umuttepe-osm.js"></script>
+<script src="umuttepe-dem.js"></script>
+<script src="umuttepe-trees.js"></script>
+<script src="world.js"></script>
+<script src="campus-detail.js"></script>
+<script src="campus-life.js"></script>
+<script src="campus.js"></script>
+<script src="transit.js"></script>
+<script src="environment.js"></script>
+<script src="online.js"></script>
+<script src="izmit.js"></script>
+</body>
+</html>

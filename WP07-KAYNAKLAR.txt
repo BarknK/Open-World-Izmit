@@ -1,0 +1,3 @@
+WP07 — Temsili zaman sıkıştırılmış yolculuk (54 saniye simülasyon zamanı).
+Referans: https://www.kocaeli.bel.tr/hatlar/33/bati-terminali-umuttepe-otobus-sefer-saatleri-ve-duraklari
+Durak dizisi kullanıcı tarafından verilen WP05 referansından türetilmiştir; WP07'de bağımsız güncel web doğrulaması yapılmadı. Dönüş dizisi temsili ters sıralamadır; gerçek dönüş durakları doğrulanmadı. Peronlar oyun varış noktasıdır. Geometri, kabin ve yolcular kurgusaldır.
