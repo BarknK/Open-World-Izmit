@@ -337,15 +337,11 @@ class Tram {
     this.update(0);
   }
   positionAt(t){
-    // Constant cruising speed, then a quadratic braking and acceleration section.
-    const elapsed=t<8?0:t<29?t-8:t-50;
-    const seconds=Math.abs(elapsed);
-    const travel=seconds<4?seconds*1.5:12;
-    return -14+this.direction*Math.sign(elapsed)*(seconds<4?seconds*travel:24+travel*(seconds-4));
+    return World.tram(t,this.direction);
   }
   update(dt){
     const p=this.root.position;
-    const sync=Online.traffic()?.trams?.[this.direction>0?1:0];
+    const sync=Online.transit()?.trams?.[this.direction>0?1:0];
     const next=sync??((this.time+dt)%50);
     const z=this.positionAt(next);
     const blocked=Math.abs(pos.x-p.x)<1.8 && Math.abs(pos.z-z)<13.6;

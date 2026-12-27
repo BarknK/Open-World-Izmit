@@ -39,6 +39,7 @@ const Umuttepe=(()=>{
  const spawn={x:25*S,z:-28*S},hospital={x:-216.25*S,z:52.87*S};
  const stop={n:'Umuttepe Peronlar',go:[spawn.x,spawn.z],c:[spawn.x,spawn.z],k:'33',id:'peron'};
  const last={n:'KOÜ Hastane',go:[hospital.x,hospital.z],c:[hospital.x,hospital.z],k:'33',id:'son'};
+ buildings.push(...campusShopBuildings(point));
  const destinations=[stop,last,...buildings.filter(b=>b.n).sort((a,b)=>a.n.localeCompare(b.n,'tr'))];
  const furniture=[
  {x:spawn.x-6,z:spawn.z+1,type:'bench',name:'Peron bankı',body:'Yürüyüşe kısa bir ara ver.'},
@@ -146,7 +147,7 @@ const Umuttepe=(()=>{
  }
  // Preserve separate mapped POIs (including engineering wings) without assigning them invented footprints.
  for(const [n,x,z,id] of pois){
-  if(housing(x,z)||destinations.some(b=>b.n===n))continue;
+  if(housing(x,z)||destinations.some(b=>b.n===n)||(n==='Osmanlı Cafe'&&buildings.some(b=>b.shop==='osmanli')))continue;
   let go=null;
   for(let r=0;r<100&&!go;r+=2)for(let k=0;k<48;k++){
    const a=k*Math.PI/24,pt=[x+r*Math.sin(a),z+r*Math.cos(a)];
@@ -205,7 +206,7 @@ const Umuttepe=(()=>{
   const scene=new T.Scene();scene.background=new T.Color(0x96d2f6);scene.fog=new T.FogExp2(0xc5deea,.00345);
   scene.add(new T.HemisphereLight(0xfff9eb,0xb1c3c7,1.85));
   const light=new T.DirectionalLight(0xffe9c6,1.85);light.castShadow=true;
-  light.shadow.mapSize.set(2048,2048);
+  light.shadow.mapSize.set(shadowSize,shadowSize);
   Object.assign(light.shadow.camera,{left:-49,right:49,bottom:-49,top:49,near:2,far:165});
   light.shadow.normalBias=.035;light.shadow.bias=-.00022;
   scene.add(light,light.target);
@@ -280,6 +281,10 @@ const Umuttepe=(()=>{
    const style=campusFacade(b);
    if(!wallMats.has(style.wall))wallMats.set(style.wall,new T.MeshLambertMaterial({color:style.wall,side:T.DoubleSide}));
    scene.add(new T.Mesh(geo,wallMats.get(style.wall)));
+   if(b.shop){
+    addCampusShop({building:b,base,part,board,alt,obstacle,roadClear,allowed});
+    continue;
+   }
    addCampusFacade({b,base,top,part,board,alt});
    if(b.door&&style.pattern!=='gate'){
     const [j,x,z,nx,nz]=b.door,ang=Math.atan2(nx,nz),y=alt(x,z);
@@ -358,7 +363,6 @@ const Umuttepe=(()=>{
   if(performance.now()-prev<62)return;prev=performance.now();
   c.save();c.fillStyle='#dae7dc';c.fillRect(0,0,320,320);c.translate(160,160);
   c.drawImage(cached(),(G.x-p.x)*1.48,(G.z-p.z)*1.48,width*1.48,depth*1.48);
-  Online.dots(c,p.x,p.z,1.48);
   if(goal){
    const d=Math.max(1,distance(goal,p)),k=Math.min(1.48,117/d);
    dot(c,(goal.go[0]-p.x)*k,(goal.go[1]-p.z)*k,11,'#e26432');
@@ -366,6 +370,7 @@ const Umuttepe=(()=>{
   c.save();c.rotate(-yaw);c.beginPath();c.moveTo(0,-20);c.lineTo(13,13);c.lineTo(0,9);c.lineTo(-13,13);c.closePath();c.fillStyle='#07516a';c.strokeStyle='white';c.lineWidth=5;c.stroke();c.fill();c.restore();
   c.textAlign='center';c.textBaseline='middle';c.font='bold 19px sans-serif';
   for(const [s,x,z] of [['K',0,-140],['D',140,0],['G',0,140],['B',-140,0]]){dot(c,x,z,16,'#193f49');c.fillStyle='#fff';c.fillText(s,x,z);}
+  Online.dots(c,p.x,p.z,1.48);
   c.restore();
   const nearby=destinations.reduce((a,b)=>distance(a,p)<distance(b,p)?a:b);
   const title=distance(nearby,p)<24?nearby.n:'Umuttepe';
@@ -381,9 +386,9 @@ const Umuttepe=(()=>{
    const p=getPosition(),c=atlas.getContext('2d');
    c.drawImage(cached(),0,0,1200,960);
    const px=x=>(x-G.x)/(1.5*S),pz=z=>(z-G.z)/(1.5*S);
-   for(const b of destinations)dot(c,px(b.c[0]),pz(b.c[1]),3.6,'#264e55');
+   for(const b of destinations)dot(c,px(b.c[0]),pz(b.c[1]),3.6,b.shop?'#c16a38':'#264e55');
    c.strokeStyle='#163841';c.lineWidth=3;c.setLineDash([7,6]);c.beginPath();c.moveTo(px(p.x),pz(p.z));c.lineTo(px(focus.go[0]),pz(focus.go[1]));c.stroke();c.setLineDash([]);
-   c.save();c.translate(px(p.x),pz(p.z));Online.dots(c,p.x,p.z,1/(1.5*S));c.restore();
+   c.save();c.translate(px(p.x),pz(p.z));Online.dots(c,p.x,p.z,1/(1.5*S),0,Infinity);c.restore();
    dot(c,px(focus.c[0]),pz(focus.c[1]),12,'#e56531');dot(c,px(p.x),pz(p.z),9,'#1275c8');
    c.fillStyle='#15373d';c.textAlign='center';c.font='bold 22px sans-serif';
    for(const [x,y,s] of [[80,81,'K ↑'],[552,74,'UMUTTEPE'],[998,911,'100 m']])c.fillText(s,x,y);
@@ -393,7 +398,7 @@ const Umuttepe=(()=>{
     c.strokeText(label,px(S*x),pz(S*z));c.fillText(label,px(S*x),pz(S*z));
    }
    el('kouName').textContent=focus.n;
-   el('kouMeta').textContent=Math.round(distance(focus,p))+' m kuş uçuşu  ·  '+(focus.h? focus.h+' m '+({height:'OSM yüksekliği',estimate:'tahmini yükseklik',levels:'kat sayısından'})[focus.src]:focus.k==='poi'?'OSM yer işareti':'Hat 33');
+   el('kouMeta').textContent=Math.round(distance(focus,p))+' m kuş uçuşu  ·  '+(focus.shop?'Prof. Baki Komşuoğlu Bulvarı · '+focus.address:focus.h? focus.h+' m '+({height:'OSM yüksekliği',estimate:'tahmini yükseklik',levels:'kat sayısından'})[focus.src]:focus.k==='poi'?'OSM yer işareti':'Hat 33');
   }
   function fill(){
    const term=norm(search.value.trim()),p=getPosition();

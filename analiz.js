@@ -633,4 +633,6 @@ function floorMap(){
   map.fillStyle='#087485';map.strokeStyle='white';map.lineWidth=.33;
   map.beginPath();map.moveTo(0,-1.27);map.lineTo(.87,.8);map.lineTo(0,.56);map.lineTo(-.87,.8);map.closePath();map.stroke();map.fill();
   map.restore();
+  map.save();map.translate(160+14*pos.x,160+14*(pos.z-roomZ));
+  Online.dots(map,pos.x,pos.z,14,0,Infinity);map.restore();
 }

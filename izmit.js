@@ -1,6 +1,9 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const view = $('view');
+const hasMediaQuery=typeof matchMedia==='function';
+const touchHardware=hasMediaQuery?matchMedia('(any-pointer:coarse)'):null;
+const touchLayout=hasMediaQuery?matchMedia('(any-pointer:coarse), (max-width:830px), (max-height:480px) and (orientation:landscape)'):null;
 const T = THREE;
 const pi = Math.PI, tau = 2 * pi;
 const clamp = T.MathUtils.clamp;
@@ -16,16 +19,19 @@ const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(59,1,.045,245);
 let renderer;
 try {
-  renderer = new T.WebGLRenderer({canvas:view, antialias:true, powerPreference:'high-performance'});
+  renderer = new T.WebGLRenderer({canvas:view, antialias:!touchHardware?.matches, powerPreference:'high-performance'});
 } catch (error) {
   $('error').hidden = false;
   throw error;
 }
 function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,1850/innerWidth));
-  renderer.setSize(innerWidth,innerHeight,false);
-  camera.aspect = innerWidth/innerHeight;
+  const width=view.clientWidth||innerWidth,height=view.clientHeight||innerHeight;
+  const pixelLimit=touchHardware?.matches?Math.sqrt(950000/(width*height)):1850/width;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,pixelLimit));
+  renderer.setSize(width,height,false);
+  camera.aspect=width/height;
   camera.updateProjectionMatrix();
+  document.body.classList.toggle('touch-ui',!!touchLayout?.matches);
 }
 resize();
 window.addEventListener('resize',resize);
@@ -36,7 +42,8 @@ const sun = new T.DirectionalLight(0xffe2ac,2.16);
 scene.add(sun,sun.target);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera,{left:-38,right:38,top:38,bottom:-38,near:1,far:145});
-sun.shadow.mapSize.set(2048,2048);
+const shadowSize=touchHardware?.matches?1024:2048;
+sun.shadow.mapSize.set(shadowSize,shadowSize);
 sun.shadow.bias = -.00022;
 sun.shadow.normalBias = .035;
 renderer.shadowMap.enabled = true;
@@ -730,20 +737,7 @@ const bus33Route=Object.freeze({line:33,stopId:80067,stopName:'Alemdar Kuzey Yan
   reference:[40.7615148,29.9277377],returnReference:[40.8240889,29.9209926],
   destination:'KOÜ Umuttepe',campusAvailable:true});
 const bus33Stop={x:5.85,z:-46.1};
-const bus33={z:2,phase:'approach',wait:0,boarded:false};
-function stepBus33(b,dt,blocked=false,spawnClear=true){
-  if(b.boarded)return;
-  if(b.phase==='stop'){
-    b.wait=Math.max(0,b.wait-dt);
-    if(!b.wait)b.phase='depart';
-  }else if(b.phase==='reset'){
-    if(spawnClear){b.z=-12;b.phase='approach';}
-  }else if(!blocked){
-    b.z-=dt*4;
-    if(b.phase==='approach'&&b.z<=-45){b.z=-45;b.phase='stop';b.wait=18;}
-    else if(b.phase==='depart'&&b.z<=-115){b.z=-115;b.phase='reset';}
-  }
-}
+const bus33={z:2,phase:'approach',wait:0,speed:0,boarded:false};
 function canBoard33(b,x,z,floor,clear){
   return floor<0&&b.phase==='stop'&&!b.boarded&&clear&&x>=4.8&&x<=6.15&&Math.abs(z+45)<=2.8;
 }
@@ -781,14 +775,19 @@ function bus33Contains(x,z){
   return bus33.phase!=='reset'&&Math.abs(x-7.63)<1.5&&Math.abs(z-bus33.z)<5.75;
 }
 function updateBus33(dt){
-  const net=Online.traffic()?.bus;
+  const net=Online.transit()?.bus;
   if(net)Object.assign(bus33,net);
-  else{
-  const lane=cars.filter(c=>Math.abs(c.root.position.x-7.63)<1);
-  const blocked=lane.some(c=>c.root.position.z<=bus33.z&&bus33.z-c.root.position.z<9)||
-    (Math.abs(pos.x-7.63)<1.6&&pos.z<=bus33.z&&bus33.z-pos.z<7);
-  stepBus33(bus33,dt,blocked,!lane.some(c=>Math.abs(c.root.position.z+12)<10)&&
-    !(Math.abs(pos.x-7.63)<1.6&&Math.abs(pos.z+12)<7));
+  else if(!bus33.boarded){
+    const lane=cars.filter(c=>Math.abs(c.root.position.x-7.63)<1);
+    let clearance=Infinity;
+    for(const car of lane){
+      const z=car.root.position.z;
+      if(z<=bus33.z)clearance=Math.min(clearance,bus33.z-z-9);
+    }
+    if(Math.abs(pos.x-7.63)<1.6&&pos.z<=bus33.z)clearance=Math.min(clearance,bus33.z-pos.z-7);
+    const spawnClear=!lane.some(c=>Math.abs(c.root.position.z+12)<11)&&
+      !(Math.abs(pos.x-7.63)<1.6&&Math.abs(pos.z+12)<11);
+    World.stepBus(bus33,dt,clearance,spawnClear);
   }
   bus33Visual.root.position.z=bus33.z;
   bus33Visual.root.visible=bus33.phase!=='reset';
@@ -914,7 +913,8 @@ function animateStreet(dt,t) {
 const keys=new Set();
 const joystick={x:0,y:0};
 let yaw=0, pitch=.218, zoom=4.55, firstPerson=false, running=false;
-let drag=null, stickId=null;
+let stickId=null,touchBoost=false;
+const cameraPointers=new Map();
 const controlGuide=document.querySelector('footer');
 function updateControlGuide(moving){
   controlGuide.classList.toggle('walking',moving);
@@ -968,8 +968,9 @@ $('music').onclick=()=>{
 };
 $('full').onclick=async()=>{
   if(document.fullscreenElement) await document.exitFullscreen();
-  else await document.documentElement.requestFullscreen();
+  else await document.documentElement.requestFullscreen?.();
 };
+if(typeof location!=='undefined'&&!document.fullscreenEnabled)$('full').hidden=true;
 function toggleCamera(){
   if(campusActive&&(campusScene.userData.drive.driving||Online.riding()))return;
   if(journey)return;
@@ -978,8 +979,12 @@ function toggleCamera(){
   pitch=firstPerson?.025:.218;
   player.root.scale.setScalar(firstPerson?.00001:1);
   player.shadow.visible=!firstPerson;
+  $('touchCamera').setAttribute('aria-pressed',String(firstPerson));
 }
+$('touchCamera').onclick=toggleCamera;
 window.addEventListener('keydown',e=>{
+  if(Online.chatOpen()||$('joinGame').open)return;
+  if(e.code==='KeyT'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!document.querySelector('dialog[open]')){Online.openChat();return;}
   if($('campusPlan').open){if(e.code==='KeyH'&&e.target!==$('kouSearch')&&!e.repeat)$('campusPlan').close();return;}
   if(e.target===musicVolume||e.ctrlKey||e.metaKey||e.altKey) return;
   if($('chat').open||$('lift').open||$('environmentDialog').open||bus33.boarded)return;
@@ -1003,52 +1008,89 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
 view.onpointerdown=e=>{
-  if(journey)return;
+  if(journey||document.querySelector('dialog[open]')||cameraPointers.size>=2)return;
+  if(e.pointerType==='mouse'&&e.button!==0)return;
   if(document.activeElement===musicVolume)musicVolume.blur();
   showPlaces(false);
   startMusic();
   view.setPointerCapture(e.pointerId);
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+  cameraPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
 };
 view.onpointermove=e=>{
-  if(drag?.id!==e.pointerId) return;
-  yaw-=(e.clientX-drag.x)*.005;
-  pitch=clamp(pitch+(e.clientY-drag.y)*.004,firstPerson?-.98:-.18,1.03);
-  drag.x=e.clientX; drag.y=e.clientY;
+  const pointer=cameraPointers.get(e.pointerId);
+  if(!pointer)return;
+  if(cameraPointers.size===2){
+    const other=Array.from(cameraPointers.entries()).find(([id])=>id!==e.pointerId)[1];
+    const before=Math.hypot(pointer.x-other.x,pointer.y-other.y);
+    const after=Math.hypot(e.clientX-other.x,e.clientY-other.y);
+    if(before>10&&after>10)zoom=clamp(zoom*before/after,2.1,7);
+  }else{
+    yaw-=(e.clientX-pointer.x)*.005;
+    pitch=clamp(pitch+(e.clientY-pointer.y)*.004,firstPerson?-.98:-.18,1.03);
+  }
+  pointer.x=e.clientX;pointer.y=e.clientY;
 };
-view.onlostpointercapture=()=>drag=null;
+view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>cameraPointers.delete(e.pointerId);
 view.onwheel=e=>{
   if(journey)return;
   zoom=clamp(zoom+e.deltaY*.004,2.1,7);
 };
-view.ondblclick=toggleCamera;
+view.ondblclick=e=>{if(!e.sourceCapabilities?.firesTouchEvents)toggleCamera();};
+
 const stick=$('stick');
-function moveStick(e) {
-  if(stickId!==e.pointerId) return;
+function moveStick(e){
+  if(stickId!==e.pointerId)return;
   const rect=stick.getBoundingClientRect();
-  const x=e.clientX-rect.left-rect.width/2, y=e.clientY-rect.top-rect.height/2;
-  const length=Math.max(34,Math.hypot(x,y));
-  joystick.x=x/length; joystick.y=-y/length;
-  stick.firstElementChild.style.transform='translate('+joystick.x*32+'px,'+(-joystick.y*32)+'px)';
+  const x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2;
+  const radius=rect.width*.34,length=Math.hypot(x,y);
+  const amount=clamp((length-radius*.1)/(radius*.9),0,1);
+  joystick.x=length?x/length*amount:0;
+  joystick.y=length?-y/length*amount:0;
+  stick.firstElementChild.style.transform='translate('+joystick.x*radius+'px,'+(-joystick.y*radius)+'px)';
 }
 stick.onpointerdown=e=>{
-  startMusic(); stickId=e.pointerId;
-  stick.setPointerCapture(stickId); moveStick(e);
+  if(stickId!==null||journey||document.querySelector('dialog[open]'))return;
+  startMusic();stickId=e.pointerId;
+  stick.setPointerCapture(e.pointerId);moveStick(e);
 };
 stick.onpointermove=moveStick;
-stick.onlostpointercapture=()=>{
-  stickId=null; joystick.x=joystick.y=0; stick.firstElementChild.style.transform='';
-};
-$('run').onpointerdown=e=>{
-  $('run').setPointerCapture(e.pointerId); running=true;
-};
-$('run').onlostpointercapture=()=>running=false;
+function releaseStick(e){
+  if(e&&stickId!==e.pointerId)return;
+  const id=stickId;
+  stickId=null;joystick.x=joystick.y=0;stick.firstElementChild.style.transform='';
+  if(id!==null&&stick.hasPointerCapture(id))stick.releasePointerCapture(id);
+}
+stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=releaseStick;
+
+function holdTouchButton(button,setPressed){
+  let heldBy=null;
+  function release(e){
+    if(heldBy===null||(e&&e.pointerId!==heldBy))return;
+    const id=heldBy;
+    heldBy=null;setPressed(false);button.removeAttribute('data-held');
+    if(button.hasPointerCapture(id))button.releasePointerCapture(id);
+  }
+  button.onpointerdown=e=>{
+    if(heldBy!==null||journey||document.querySelector('dialog[open]'))return;
+    startMusic();
+    heldBy=e.pointerId;button.setPointerCapture(heldBy);
+    setPressed(true);button.setAttribute('data-held','');
+  };
+  button.onpointerup=button.onpointercancel=button.onlostpointercapture=release;
+  return release;
+}
+const releaseRun=holdTouchButton($('run'),value=>running=value);
+const releaseBoost=holdTouchButton($('boost'),value=>touchBoost=value);
 function resetMovementInput(){
-  keys.clear(); running=false; drag=null; stick.onlostpointercapture();
+  keys.clear();
+  for(const id of cameraPointers.keys())if(view.hasPointerCapture(id))view.releasePointerCapture(id);
+  cameraPointers.clear();
+  releaseStick();releaseRun();releaseBoost();
 }
 window.addEventListener('blur',resetMovementInput);
+touchLayout?.addEventListener('change',()=>{resetMovementInput();resize();});
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden) resetMovementInput();
+  if(document.hidden)resetMovementInput();
 });
 function walkable(x,z) {
   if(x< -9.48 || z< -704 || z>(x<38?18:57)) return false;
@@ -1170,6 +1212,7 @@ function drawMap() {
     map.fillStyle='white';map.fillText(label,x,y);
   }
   map.restore();
+  map.save();map.translate(160,160);Online.dots(map,pos.x,pos.z,2.2,pi/2);map.restore();
 }
 let last=performance.now(), time=0;
 let campusActive=false,campusScene=null,citySnapshot=null;
@@ -1242,13 +1285,13 @@ function campusMove(b){
  Online.dismount();campusScene.userData.drive.reset();
  let [x,z]=b.go;
  if(b===Umuttepe.stop)x+=Online.offset();
- if(b.door)for(const extra of [18,14,10,8,6,4,2]){
+ if(b.door&&!b.shop)for(const extra of [18,14,10,8,6,4,2]){
   const a=x+extra*b.door[3],d=z+extra*b.door[4];
   if(Array.from({length:extra*2},(_,i)=>Umuttepe.allowed(x+(a-x)*(i+1)/(extra*2),z+(d-z)*(i+1)/(extra*2))).every(Boolean)){
    x=a;z=d;break;
   }
  }
- if(b.door&&!firstPerson){
+ if(b.door&&!b.shop&&!firstPerson){
   const [,a,c,nx,nz]=b.door;
   const side=Math.min(5.7,Math.hypot(x-a,z-c)*.31);
   for(const d of [side,-side,side*.6,-side*.6]){
@@ -1311,7 +1354,7 @@ function finishTransit(){
    const p=[[.5,-34],[-.55,-39],[1,-35]].find(([x,z])=>allowed(x,z));
    if(p)pos.set(p[0],elevation(...p),p[1]);
    else if(cityArrival&&walkable(cityArrival.x,cityArrival.z))pos.copy(cityArrival);
-   bus33.phase='depart';bus33.z=-45;bus33.wait=0;
+   if(!Online.active())Object.assign(bus33,{phase:'depart',z:-45,wait:0,speed:0});
  }
  resetMovementInput();$('journeyPanel').hidden=true;$('campusPreview').disabled=false;
  return true;
@@ -1330,7 +1373,7 @@ function render(now){
   }
   if(campusActive){
  const drive=campusScene.userData.drive;
- if(!$('environmentDialog').open&&!$('campusPlan').open){
+ if(!$('environmentDialog').open&&!$('campusPlan').open&&!Online.chatOpen()){
   if(Online.riding())Online.follow();else if(drive.driving)drive.step(dt);else control(dt,time);
  }
  campusScene.userData.updateCrowd(dt,worldTime);
@@ -1338,7 +1381,7 @@ function render(now){
  if(drive.driving||Online.riding())$('action').hidden=true;else environmentHint();
  Umuttepe.draw(map,pos,yaw);renderer.render(campusScene,camera);requestAnimationFrame(render);return;
  }
- if(!bus33.boarded&&!$('environmentDialog').open)control(dt,time);
+ if(!bus33.boarded&&!$('environmentDialog').open&&!Online.chatOpen())control(dt,time);
   updateBus33(dt);
   updateCityAction();environmentHint();
   animateStreet(dt,worldTime);
@@ -1355,6 +1398,5 @@ $('action').onclick=cityInteract;
 EnvironmentWP08.create(T,scene,'city',shops);
 $('environmentClose').onclick=()=>$('environmentDialog').close();
 $('environmentDialog').addEventListener('close',resetMovementInput);
-Online.init();
-render(last);
+Online.init(()=>{last=performance.now();render(last);});
 

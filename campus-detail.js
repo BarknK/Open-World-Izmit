@@ -141,6 +141,7 @@ function campusSurfaces(T,scene,roads,buildings,areas,stops,canvas,noise){
 }
 
 function campusFacade(b){
+ if(b.shop)return {wall:b.wall,pattern:'shop'};
  if(b.id===390581372)return {wall:0xe8e7df,trim:0xa66442,glass:0x29434e,pattern:'hospital'};
  if(b.id===298540231)return {wall:0xc7b79f,trim:0x575047,glass:0x263e4d,pattern:'library'};
  if(b.id===5846753)return {wall:0xcec9bb,trim:0xa87257,glass:0x384846,pattern:'engineering'};

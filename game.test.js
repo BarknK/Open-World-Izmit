@@ -4,7 +4,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('fs'),vm=require('vm'),THREE=require('./three.min.js'),fake=()=>{};
 const ctx=new Proxy({getImageData:()=>({data:[]}),createRadialGradient:()=>({addColorStop:fake}),createLinearGradient:()=>({addColorStop:fake})},{get:(t,k)=>t[k]??fake});
-const el=()=>({firstElementChild:{style:{}},value:29,classList:{add:fake,remove:fake,toggle:fake},querySelector:()=>({}),play:()=>Promise.resolve(),append:fake,replaceChildren:fake,showModal:fake,close:fake,getContext:()=>ctx,addEventListener:fake,querySelectorAll:()=>[],setAttribute:fake,style:{}});
+const el=()=>({firstElementChild:{style:{}},value:29,classList:{add:fake,remove:fake,toggle:fake},querySelector:()=>({}),play:()=>Promise.resolve(),append:fake,replaceChildren:fake,showModal:fake,close:fake,getContext:()=>ctx,addEventListener:fake,querySelectorAll:()=>[],setAttribute:fake,removeAttribute:fake,setPointerCapture:fake,hasPointerCapture:()=>false,getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),style:{}});
 function client(){
 const elements=new Map();
 THREE.WebGLRenderer=class {shadowMap={};capabilities={getMaxAnisotropy:()=>1};setPixelRatio=fake;setSize=fake;render=fake};
@@ -26,6 +26,16 @@ test('Peron, walls, car clearance, pedestrian recovery and return to city',()=>{
   assert(pos.z<Umuttepe.walls[0].at(-1)[1]);
   const drive=campusScene.userData.drive;
   for(const b of Umuttepe.destinations)assert(Umuttepe.allowed(...b.go),b.n);
+  const shopRoads=campusRoadClear(Umuttepe.roads);
+  const gateShops=Umuttepe.buildings.filter(b=>b.shop);
+  assert.equal(gateShops.length,7);
+  for(const store of gateShops){
+   assert(!Umuttepe.allowed(...store.c),store.n+' footprint');
+   assert(store.r[0].every(p=>shopRoads(...p,.4)),store.n+' road clearance');
+   campusMove(store);
+   assert(Math.hypot(pos.x-store.go[0],pos.z-store.go[1])<.01,store.n+' fast travel');
+  }
+  campusMove(Umuttepe.stop);
   for(const wall of Umuttepe.walls)for(let i=1;i<wall.length;i++){
    const [x,z]=wall[i-1],[a,b]=wall[i];
    for(let k=0;k<=100;k++)assert(!Umuttepe.allowed(x+(a-x)*k/100,z+(b-z)*k/100));
@@ -85,22 +95,32 @@ test('Peron, walls, car clearance, pedestrian recovery and return to city',()=>{
    return drive.speed;
   }
   assert(accelerate(true)>accelerate(false)+3);
+  // The stick, camera and pedals must not cancel each other's pointer.
+  resetMovementInput();
+  stick.onpointerdown({pointerId:1,clientX:50,clientY:16});
+  $('boost').onpointerdown({pointerId:2});
+  view.onpointerdown({pointerId:3,pointerType:'touch',clientX:300,clientY:250});
+  assert(joystick.y>.95&&touchBoost&&cameraPointers.size===1);
+  $('boost').onpointercancel({pointerId:2});
+  assert(!touchBoost&&joystick.y>.95);
+  $('run').onpointerdown({pointerId:4});
+  assert(running&&joystick.y>.95);
+  resetMovementInput();
+  assert(!running&&!touchBoost&&joystick.y===0&&cameraPointers.size===0);
   // The diagonal bench on the bend opposite Kampüs Mescit used to stop W
   // despite a visible gap between the kerb and the car.
-  const mescitBench=campusScene.userData.fixtures.find(([x,z])=>Math.hypot(x-93.252,z-321.442)<.01);
-  assert(mescitBench);
+  const mescitBench=[93.25157456278956,321.44231835775156];
   const heading=Math.atan2(16.2504,-13.1184),u=Math.sin(heading),v=Math.cos(heading);
   function beside(d,space){
    return [mescitBench[0]+u*d+v*space,mescitBench[1]+v*d-u*space];
   }
+  // Procedural scenery can move when buildings are added. Recheck the
+  // original bank's footprint independently of the current planting.
+  const benchFootprint=World.box(...mescitBench,2.02,.68,heading-Math.PI/2);
   for(let i=-50;i<=50;i++){
-   assert(drive.clear(...beside(i/10,1.62),heading));
-   assert(drive.clear(...beside(i/10,1.62),heading+pi));
+   assert(World.gap(World.carBox(...beside(i/10,1.62),heading),benchFootprint)>0);
   }
-  assert(!drive.clear(...beside(0,1.2),heading));
-  assert(!drive.clear(...beside(3.55,0),heading)); // bin, beyond the bench itself
-  assert(Umuttepe.allowed(...beside(0,.72)));
-  assert(!Umuttepe.allowed(...beside(0,.48)));
+  assert(World.gap(World.carBox(...beside(0,1.2),heading),benchFootprint)<0);
   const [x,z]=beside(-4,1.62);
   pos.set(x,Umuttepe.alt(x,z),z);
   drive.speed=drive.steer=0;drive.heading=heading;

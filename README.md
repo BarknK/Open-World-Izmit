@@ -19,7 +19,7 @@
 3. **Language / Runtime** alanında **Docker** seç. Depo kökündeki Dockerfile otomatik olarak node server.js komutunu çalıştırır. Özel Docker Command alanını boş bırak.
 4. İstersen mevcut seçeneklerden Free ile başla. Sunucuyu **tek kopya** çalıştır. Sağlık denetimi için **/health** yolunu kullanabilirsin. PORT değerini platform sağlar.
 5. Kapasiteyi aşağıdaki gibi ayarla veya otomatik yük kontrolünü kullan. **Create Web Service** ya da **Deploy Web Service** ile dağıtımı başlat.
-6. Durum **Live** olduğunda paneldeki HTTPS bağlantısını aç. Arkadaşlarına aynı onrender.com bağlantısını gönder. Herkes otomatik olarak aynı dünyaya katılır. Ek oda, ikinci servis veya ayrı bir site gerekmez.
+6. Durum **Live** olduğunda paneldeki HTTPS bağlantısını aç. Arkadaşlarına aynı onrender.com bağlantısını gönder. Herkes adını seçip Oyuna başla düğmesine bastığında aynı dünyaya katılır. Ek oda, ikinci servis veya ayrı bir site gerekmez.
 
 [Render Web Services](https://render.com/docs/web-services) · [Docker dağıtımı](https://render.com/docs/docker) · [Ücretsiz servislerin çalışma koşulları](https://render.com/docs/free)
 
@@ -45,6 +45,8 @@ Node.js 20 veya üstü kurulu bir bilgisayarda proje klasöründe aşağıdaki k
 
 ## Kontroller
 
+Telefon ve tablette sol çubuğu kullanarak yürü veya araç sür. Kamerayı çevirmek için oyun alanını tek parmakla sürükle. Yürürken iki parmakla kamera mesafesini ayarlayabilir, Kamera düğmesiyle bakış açısını değiştirebilirsin. Araç sürerken sağdaki Hızlan ve Fren düğmelerini basılı tut.
+
 | Tuş | İşlev |
 | --- | --- |
 | W A S D veya yön tuşları | Yürü veya sür |
@@ -54,6 +56,7 @@ Node.js 20 veya üstü kurulu bir bilgisayarda proje klasöründe aşağıdaki k
 | G | Duran başka bir araca yolcu olarak bin veya in |
 | Boşluk | Fren |
 | H | Harita, hedef seçimi ve hızlı ulaşım |
+| T | Ortak yazılı sohbeti aç |
 | R | Yakındaki nesneyle etkileşim veya otobüse binme |
 | M | Müzik |
 

@@ -27,8 +27,15 @@ function playerLimit(raw){
  if(!Number.isSafeInteger(n)||n<2)throw Error('HOST_CAPACITY must be an integer >= 2');
  return Math.floor(n*.9);
 }
+function cleanText(value,max){
+ if(typeof value!=='string')return '';
+ return Array.from(value.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/gu,' ').trim())
+  .slice(0,max).join('').trim();
+}
 function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
  const slots=new Map(),traffic=new Traffic(),hits=new Map(),limit=playerLimit(capacity);
+ const chat=[];
+ let chatSequence=0;
  const epoch=now();
  let last=epoch,checkAt=performance.now(),baseline=performance.eventLoopUtilization(),hot=false;
  function advance(time){
@@ -57,7 +64,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    const d=driver(s.ride);
    if(!d){s.ride=null;delete s.pose.riding;}
    else s.pose={...d.pose,car:false,riding:d.id};
-   return {...s.pose,id:s.id,riding:s.ride};
+   return {...s.pose,id:s.id,name:s.name,riding:s.ride};
   });
  }
  function postHits(data,slot,time){
@@ -108,7 +115,9 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
     token=randomUUID();
     const used=new Set(Array.from(slots.values(),s=>s.id));
     let id=1;while(used.has(id))id++;
-    slot={id,ride:null};
+    const name=cleanText(data.name,20);
+    if(data.name!==undefined&&!name)return reply(400);
+    slot={id,name:name||'Oyuncu '+id,ride:null};
     slots.set(token,slot);
    }
    let denied=false;
@@ -124,9 +133,22 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    }
    slot.pose=pose;slot.time=time;
    postHits(data,slot,time);
+   let chatAck=null;
+   if(data.chat&&Number.isSafeInteger(data.chat.seq)&&data.chat.seq>0){
+    const {seq}=data.chat;
+    const message=cleanText(data.chat.text,200);
+    if(seq<=(slot.chatSeq||0)||!message)chatAck=seq;
+    else if(time-(slot.chatTime??-Infinity)>=650){
+     chat.push({id:++chatSequence,name:slot.name,text:message});
+     if(chat.length>50)chat.shift();
+     slot.chatTime=time;
+     slot.chatSeq=chatAck=seq;
+    }
+   }
    const players=broadcast();
    return reply(200,{token,id:slot.id,limit,players,denied,ride:slot.ride,
-    clock:(time-epoch)/1000,traffic:traffic.snapshot(pose.zone),
+    clock:(time-epoch)/1000,traffic:traffic.snapshot(pose.zone),chatAck,
+    chat:chat.filter(entry=>entry.id>(Number.isSafeInteger(data.chatSince)?data.chatSince:0)),
     hits:pose.zone==='campus'?[...hits.values()]:[]});
   }
   if(!['GET','HEAD'].includes(req.method))return reply(405);

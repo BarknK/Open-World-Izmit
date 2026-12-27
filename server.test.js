@@ -3,6 +3,45 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {once}=require('node:events');
 const {createServer,playerLimit}=require('./server');
+const {transitAt,stepBus}=require('./world');
+
+test('Selected names and chat are shared once between connected players',async t=>{
+ const server=createServer();
+ server.listen(0,'127.0.0.1');
+ await once(server,'listening');
+ t.after(()=>server.close());
+ const url='http://127.0.0.1:'+server.address().port+'/api/sync';
+ const pose={zone:'city',x:0,y:0,z:0,angle:0,floor:-1,car:false};
+ const sync=async data=>await (await fetch(url,{
+  method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pose,...data})
+ })).json();
+ const alice=await sync({name:'  Çağla  '});
+ const bob=await sync({name:'Deniz'});
+ const chat={seq:1,text:'  Merhaba!  '};
+ const sent=await sync({token:alice.token,name:'Deniz',chat});
+ assert.equal(sent.chatAck,1);
+ assert.deepEqual(sent.chat,[{id:1,name:'Çağla',text:'Merhaba!'}]);
+ assert.deepEqual((await sync({token:bob.token})).chat,sent.chat);
+ assert.deepEqual((await sync({token:alice.token,chat})).chat,sent.chat);
+ assert.deepEqual((await sync({token:bob.token,chatSince:1})).chat,[]);
+ assert.equal(bob.players.find(p=>p.id===alice.id).name,'Çağla');
+});
+
+test('Transit interpolates between packets and handles the tram clock wrapping',()=>{
+ const older={at:3,trams:[49.96,15],bus:{z:-8,phase:'approach'}};
+ const newer={at:3.1,trams:[.06,15.1],bus:{z:-8.4,phase:'approach'}};
+ const midway=transitAt([older,newer],3.05);
+ assert(Math.abs(midway.trams[0]-.01)<1e-8);
+ assert(Math.abs(midway.trams[1]-15.05)<1e-8);
+ assert(Math.abs(midway.bus.z+8.2)<1e-8);
+ const hidden={at:3.2,trams:newer.trams,bus:{z:-115,phase:'reset'}};
+ assert.equal(transitAt([newer,hidden],3.16).bus.z,-8.4);
+ const bus={z:-40,phase:'approach',wait:0,speed:4};
+ for(let i=0;i<180&&bus.phase==='approach';i++)stepBus(bus,1/60,100,true);
+ assert.equal(bus.z,-45);
+ assert.equal(bus.phase,'stop');
+ assert.equal(bus.speed,0);
+});
 
 test('Capacity reserve, state sharing, rides, timeout and static allowlist',async t=>{
  let time=10000;

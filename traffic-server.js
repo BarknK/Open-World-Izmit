@@ -11,7 +11,7 @@ class Traffic {
   })));
   this.city=Array.from({length:19},(_,i)=>20-i*31);
   this.trams=[0,21];
-  this.bus={z:2,phase:'approach',wait:0};
+  this.bus={z:2,phase:'approach',wait:0,speed:0};
  }
  step(dt,players){
   const campus=players.filter(p=>p.zone==='campus'&&!p.riding);
@@ -37,16 +37,12 @@ class Traffic {
   const b=this.bus;
   const busy=(z,r)=>this.city.some((value,i)=>i%2&&Math.abs(z-value)<r)||
    city.some(p=>Math.abs(p.x-7.63)<1.6&&Math.abs(p.z-z)<r);
-  if(b.phase==='stop'){
-   b.wait=Math.max(0,b.wait-dt);
-   if(!b.wait)b.phase='depart';
-  }else if(b.phase==='reset'){
-   if(!busy(-12,11)){b.z=-12;b.phase='approach';}
-  }else if(!busy(b.z-4.5,4.5)){
-   b.z-=dt*4;
-   if(b.phase==='approach'&&b.z<=-45){b.phase='stop';b.wait=18;b.z=-45;}
-   else if(b.z<=-115)b.phase='reset';
+  let clearance=Infinity;
+  this.city.forEach((z,i)=>{if(i%2&&z<=b.z)clearance=Math.min(clearance,b.z-z-9);});
+  for(const p of city){
+   if(Math.abs(p.x-7.63)<1.6&&p.z<=b.z)clearance=Math.min(clearance,b.z-p.z-7);
   }
+  World.stepBus(b,dt,clearance,!busy(-12,11));
   for(let i=0;i<this.city.length;i++){
    const z=this.city[i],x=i%2?7.63:10.29;
    if(city.some(p=>Math.abs(x-p.x)<1.3&&z>p.z&&z-p.z<4))continue;

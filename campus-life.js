@@ -370,7 +370,7 @@ class CampusDrive {
   const turn=clamp(down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+joystick.x,-1,1);
   const braking=keys.has('Space')||running;
   const oldSpeed=this.speed;
-  const boost=keys.has('ShiftLeft')||keys.has('ShiftRight');
+  const boost=touchBoost||keys.has('ShiftLeft')||keys.has('ShiftRight');
   const vmax=boost?34:23;
   const slices=Math.max(1,Math.ceil(dt*90)),h=dt/slices;
   for(let i=0;i<slices;i++){

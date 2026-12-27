@@ -52,3 +52,12 @@ Kampüste sürüş ve yeni çevre detayları
 
 Ortak dünya güncellemesi
 • Güncel yayın ve kapasite ayarları README.md dosyasında. Sunucu bağlantısı otomatik kurulur. Kampüste G ile yolcu olarak binebilir, W ve Shift ile hızlanabilirsin. Çimen ve asfalt aynı sürüş ayarlarını kullanır.
+
+Kapı çevresindeki dükkânlar
+• Tabelalar, bina cepheleri ve dış oturma alanları oyun için üç boyutlu modellendi. Şube kayıtları yerleşime referans oldu. Dükkan parselleri, boyutları ve cephe ayrıntıları yaklaşık.
+  Espressolab 512 https://espressolab.com/en/corporate/stores/kocaeli-umuttepe
+  Burger King 512A https://yandex.com.tr/maps/org/burger_king/66434400934/
+  Osmanlı Kahvecisi 526 A/1 https://yandex.com.tr/maps/org/bayramefendi_osmanli_kahvecisi/114139209625/
+  Komagene 534/4 https://yandex.com.tr/maps/org/komagene/166546544676/
+  Bereket Döner https://yerelatlas.com.tr/kocaeli/fast-food/komagene-kocaeli-universitesi-umuttepe
+  Coffee Chefs ve Ada Cafe https://menuburada.com/restoranlar/kocaeli-umuttepe-restoranlari

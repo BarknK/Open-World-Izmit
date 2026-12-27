@@ -51,6 +51,45 @@ const World=(()=>{
   const elapsed=t<8?0:t<29?t-8:t-50,s=Math.abs(elapsed);
   return -14+direction*Math.sign(elapsed)*(s<4?1.5*s*s:24+12*(s-4));
  }
+ // Interpolate server samples on a short delay so motion advances each frame.
+ function transitAt(samples,time){
+  if(!samples.length)return null;
+  const index=samples.findIndex(sample=>sample.at>=time);
+  if(index<=0)return samples[index===0?0:samples.length-1];
+  const older=samples[index-1],newer=samples[index];
+  const fraction=(time-older.at)/(newer.at-older.at);
+  if(fraction>=1)return newer;
+  const trams=older.trams.map((tick,i)=>{
+   const delta=wrap(newer.trams[i]-tick+25,50)-25;
+   return wrap(tick+delta*fraction,50);
+  });
+  const bus={...older.bus};
+  if(older.bus.phase!=='reset'&&newer.bus.phase!=='reset'){
+   bus.z+=(newer.bus.z-older.bus.z)*fraction;
+  }
+  return {trams,bus};
+ }
+ function stepBus(bus,dt,clearance,spawnClear){
+  if(bus.phase==='stop'){
+   bus.wait=Math.max(0,bus.wait-dt);
+   if(!bus.wait)bus.phase='depart';
+   return;
+  }
+  if(bus.phase==='reset'){
+   if(spawnClear){bus.z=-12;bus.phase='approach';}
+   return;
+  }
+  const end=bus.phase==='approach'?-45:-115;
+  const remaining=bus.z-end;
+  const target=Math.min(4,Math.max(0,clearance)*1.4,Math.sqrt(4*Math.max(0,remaining)));
+  bus.speed+=(target-bus.speed)*(1-Math.exp(-4*dt));
+  bus.z-=Math.min(remaining,Math.max(0,clearance),bus.speed*dt);
+  if(bus.z<=end+.02){
+   bus.z=end;bus.speed=0;
+   if(bus.phase==='approach'){bus.phase='stop';bus.wait=18;}
+   else bus.phase='reset';
+  }
+ }
  // Absolute distance along a path. All observers can seek to any server tick.
  function path(points,start,forward,speed,pause=1){
   const lengths=[0];
@@ -69,6 +108,6 @@ const World=(()=>{
    return {x:x+(b-x)*q,z:z+(c-z)*q,angle:Math.atan2(b-x,c-z)+(reverse?Math.PI:0),speed:progress>=length?0:speed};
   };
  }
- return {rings,scale,wrap,tram,path,box,carBox,gap,touchesCircle,blockedByCar};
+ return {rings,scale,wrap,tram,transitAt,stepBus,path,box,carBox,gap,touchesCircle,blockedByCar};
 })();
 if(typeof module!=='undefined')module.exports=World;
