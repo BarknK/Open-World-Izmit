@@ -9,7 +9,7 @@ const Online=(()=>{
  let startGame,gameStarted=false,rosterKey='';
  let clockOffset=null,warningUntil=0,playerName='',passengerHeading=null,rideHintAt=0,carDelay=.19;
  const transitSamples=[],chatQueue=[];
- let chatSince=0,chatSequence=0;
+ let chatSince=0,presenceSince=0,chatSequence=0;
  const chatOpen=()=>!$('worldChatForm').hidden;
  function transit(){
   return active()&&snapshot?.trams?World.transitAt(transitSamples,clock()-.18):null;
@@ -74,10 +74,19 @@ const Online=(()=>{
  }
  function receiveChat(data){
   if(data.chatAck===chatQueue[0]?.seq)chatQueue.shift();
-  if(!data.chat?.length)return;
+  if(!data.chat?.length&&!data.presence?.length)return;
   const log=$('worldChatLog');
   const follow=log.scrollHeight-log.scrollTop-log.clientHeight<24;
-  for(const entry of data.chat){
+  for(const entry of data.presence||[]){
+   if(entry.id<=presenceSince)continue;
+   presenceSince=entry.id;
+   const line=document.createElement('p'),author=document.createElement('strong');
+   author.textContent='Sistem';
+   const content=document.createElement('span');
+   content.textContent='  '+entry.text;
+   line.append(author,content);log.append(line);
+  }
+  for(const entry of data.chat||[]){
    if(entry.id<=chatSince)continue;
    chatSince=entry.id;
    const line=document.createElement('p'),author=document.createElement('strong');
@@ -96,7 +105,7 @@ const Online=(()=>{
   log.scrollTop=log.scrollHeight;
  }
  function clearChat(){
-  chatSince=0;chatQueue.length=0;
+  chatSince=0;presenceSince=0;chatQueue.length=0;
   $('worldChatLog').replaceChildren();clearBubbles();
  }
  const queued=new Map();
@@ -406,7 +415,7 @@ const Online=(()=>{
    if(chat)s.chatAfter=start+675;
    const pose=local(),same=s.ack&&s.lastPose&&Object.keys(pose).every(k=>pose[k]===s.lastPose[k]);
    const response=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({delta:true,ack:s.ack,token:s.token,name:s.token?undefined:playerName,pose:same?undefined:pose,ride:wanted||undefined,hits:hits.length?hits:undefined,chatSince,chat,...Cinema.request()}),signal:AbortSignal.timeout(5000)});
+    body:JSON.stringify({delta:true,ack:s.ack,token:s.token,name:s.token?undefined:playerName,pose:same?undefined:pose,ride:wanted||undefined,hits:hits.length?hits:undefined,chatSince,presenceSince,chat,...Cinema.request()}),signal:AbortSignal.timeout(5000)});
    if(session!==s){if(response.ok)release((await response.json()).token);return;}
    if(response.status===409){
     const status=await response.json();if(session!==s)return;

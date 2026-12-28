@@ -193,7 +193,9 @@ body.watching-tv #screenProjection{z-index:1}
 #cinemaControls svg{width:19px}
 #cinemaControls #cinemaMenu{color:#ffdc91}
 #cinemaControls #cinemaAudio{background:#ffda8f;color:#17313a}
-body:has(#cinemaControls:not([hidden])) :is(footer,#drivingGuide){display:none}
+body.kou:has(#cinemaControls:not([hidden])) footer{bottom:calc(var(--base) + 48px)}
+.cinemaKeys{white-space:nowrap;border-radius:12px;background:#102e39e8;padding:9px 12px;font-size:12px}
+.touch-ui .cinemaKeys,.touch-ui #cinemaMenu kbd{display:none}
 body.driving:not(.watching-tv) #cinemaControls{bottom:calc(var(--base) + 74px)}
 body.watching-tv>:not(#view,#screenProjection,#cinemaControls,#netMessage,dialog,script,audio){display:none!important}
 body.watching-tv #view{cursor:default}
@@ -213,7 +215,6 @@ body.watching-tv #view{cursor:default}
 .touch-ui:not(.watching-tv) #cinemaControls #cinemaMenu{background:var(--chat-bg)}
 .touch-ui:has(#cinemaControls:not([hidden])) #fps{display:none}
 @media(max-width:520px){
- .touch-ui:not(.watching-tv) #cinemaControls #cinemaAudio{display:none}
  .touch-ui #cinemaDialog{padding:14px}
 }
 

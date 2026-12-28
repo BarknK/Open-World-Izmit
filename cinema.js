@@ -47,13 +47,17 @@ const Cinema=(()=>{
   c.fillStyle='#082d44';c.beginPath();c.moveTo(104,382);c.lineTo(104,410);c.lineTo(126,396);c.fill();
   c.fillStyle='#fff';c.font='34px Arial';c.fillText('Sinema menüsünden bir YouTube bağlantısı seç.',164,408,985);
  }
- function install(root,b,alt,part,obstacle){
+ function placement(b){
   // Long southeast edge of the medical D block, facing platform 33.
   const [a,e]=b.r[0].slice(2,4),length=Math.hypot(a[0]-e[0],a[1]-e[1]);
   const nx=(e[1]-a[1])/length,nz=(a[0]-e[0])/length,angle=Math.atan2(nx,nz);
   const width=26,height=width*H/W;
   const setback=4;
   const x=(a[0]+e[0])/2+nx*setback,z=(a[1]+e[1])/2+nz*setback;
+  return {x,z,nx,nz,angle,width,height};
+ }
+ function install(root,b,alt,part,obstacle){
+  const {x,z,nx,nz,angle,width,height}=placement(b);
   const feet=[];
   for(let i=-3;i<=3;i++){
    const u=i*width/7;
@@ -235,7 +239,7 @@ const Cinema=(()=>{
  }
  function updatePlayer(){
   const nearby=near();
-  $('cinemaControls').hidden=!nearby||Online.chatOpen();
+  $('cinemaControls').hidden=Online.chatOpen();
   if(!nearby||!show||ended||failReason||document.hidden||document.querySelector('dialog[open]')||
      !project(campusScene.userData.cinema)){
    if(visible)suspend();
@@ -276,7 +280,8 @@ const Cinema=(()=>{
   $('cinemaStart').disabled=$('cinemaStop').disabled=!!pending;
  }
  function open(){
-  if(!near()||document.querySelector('dialog[open]'))return;
+  if(!campusActive||journey||document.querySelector('dialog[open]'))return;
+  if(!near()){Online.message('Sinema için A Kapısı peronlarına yaklaş.');return;}
   HUD.pauseInput();Online.closeChat();suspend();
   $('cinemaError').textContent='';describe();
   $('cinemaDialog').showModal();
@@ -329,7 +334,7 @@ const Cinema=(()=>{
   };
   document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();});
  }
- return {init,install,near,adjustVolume,request,receive,reset,open,exit,suspend,draw,beforeRender,parseLink,
+ return {init,install,placement,near,adjustVolume,request,receive,reset,open,exit,suspend,draw,beforeRender,parseLink,
   watching:()=>focus,musicLevel:()=>duck?.08:1};
 })();
 if(typeof module!=='undefined')module.exports=Cinema;

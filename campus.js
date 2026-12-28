@@ -28,8 +28,20 @@ function createCampusMap(){
  roads.push(['footway',[[25,-28],[44,-17],[56,-7],[56,6],[47,20]].map(point),'gate-walk','A Kapısı',3.1],
   ['service',[[10,-32],[22,-41],[38,-41],[56,-39],[59,-29],[59,0]].map(point),'stop-road','33',5.1]);
  const areas=KOUMAP.areas.map(([k,r])=>[k,rings(r)]).filter(([,r])=>!r[0].every(p=>housing(...p)));
+ const cinemaBuilding=buildings.find(b=>b.id===1056238452);
+ const screen=cinemaBuilding&&Cinema.placement(cinemaBuilding);
+ const cinemaSightline=(x,z)=>{
+  if(!screen)return false;
+  const dx=x-screen.x,dz=z-screen.z;
+  const forward=dx*screen.nx+dz*screen.nz;
+  return forward>0&&forward<36&&Math.abs(dx*screen.nz-dz*screen.nx)<screen.width/2+3;
+ };
  const trees=KOUTREES.map(([x,z,s])=>[x*S,z*S,s]).filter(p=>!housing(...p)&&
   !(p[0]>5&&p[0]<57&&p[1]>-34&&p[1]<5));
+ const obstructingTrees=new Set(trees.filter(([x,z])=>cinemaSightline(x,z))
+  .sort(([ax,az],[bx,bz])=>Math.hypot(ax-screen.x,az-screen.z)-Math.hypot(bx-screen.x,bz-screen.z)).slice(0,2));
+ // The same tree list supplies the map, models and collision.
+ for(let i=trees.length-1;i>=0;i--)if(obstructingTrees.has(trees[i]))trees.splice(i,1);
  // One shared polyline for map, masonry and collision. Openings align with the gate posts.
  const walls=[
   [[-181,42],[-144,35],[-104,26],[-77,24],[-58,15],[-38,10],[-19,2],[-4,-5],[24,-5],[45,-3],[52,-1]],
@@ -344,7 +356,7 @@ function createCampusMap(){
   }
   campusWalls({alt,part,obstacle,rows:walls});
   campusLandmarks({scene,part,board,alt,obstacle,buildings,roadClear,allowed:siteClear,noise});
-  campusPlanting({T,part,roads,allowed:siteClear,alt,noise,roadClear,stops,obstacle});
+  campusPlanting({T,part,roads,allowed:siteClear,alt,noise,roadClear,stops,obstacle,cinemaSightline});
   scene.userData.walkingRoutes=buildCampusGround({T,scene,roads,alt,allowed,part,obstacle,noise,tex,canvas,roadClear,stops});
   for(const {g,items} of batches.values()){
    const m=new T.InstancedMesh(g,mat,items.length);items.forEach(([x,y,z,w,h,d,c,a],i)=>{

@@ -34,7 +34,12 @@ function cleanText(value,max){
 }
 function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
  const slots=new Map(),traffic=new Traffic(),hits=new Map(),limit=playerLimit(capacity);
- const chat=[];
+ const chat=[],presence=[];
+ let presenceSequence=0;
+ function announce(slot,joined){
+  presence.push({id:++presenceSequence,text:slot.name+(joined?' oyuna katıldı.':' oyundan ayrıldı.')});
+  if(presence.length>200)presence.shift();
+ }
  // Only the YouTube ID and server clock are shared. No media passes through Node.
  let show=null,showVersion=0,changedAt=-Infinity;
  function cinemaSync(slot,data,time){
@@ -67,6 +72,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
   if(!slot)return;
   rooms.get(slot.pose.zone).delete(slot.id);
   slots.delete(token);rosterVersion++;
+  announce(slot,false);
   for(const other of slots.values()){
    if(other.ride===slot.id)other.ride=null;
   }
@@ -185,6 +191,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
     if(data.name!==undefined&&!name)return reply(400);
     slot={id,uid:++memberSequence,name:name||'Oyuncu '+id,ride:null,revision:0};rosterVersion++;
     slots.set(token,slot);
+    announce(slot,true);
    }
    if(slot.pose?.zone!==pose.zone){
     if(slot.pose)rooms.get(slot.pose.zone).delete(slot.id);
@@ -225,6 +232,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    const since=Number.isSafeInteger(data.chatSince)?data.chatSince:0;
    return reply(200,{token:data.delta&&data.token?undefined:token,id:slot.id,uid:slot.uid,limit,
     ...viewFor(slot,data,time),...cinemaSync(slot,data,time),denied,ride:slot.ride,clock:(time-epoch)/1000,chatAck,
+    presence:presence.filter(entry=>entry.id>(Number.isSafeInteger(data.presenceSince)?data.presenceSince:0)),
     chat:since>=chatSequence?[]:chat.filter(entry=>entry.id>since)});
   }
   if(!['GET','HEAD'].includes(req.method))return reply(405);

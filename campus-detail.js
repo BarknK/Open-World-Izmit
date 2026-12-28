@@ -293,7 +293,7 @@ function campusWalls({alt,part,obstacle,rows}){
 }
 
 
-function campusPlanting({T,part,roads,allowed,alt,noise,roadClear,stops,obstacle}){
+function campusPlanting({T,part,roads,allowed,alt,noise,roadClear,stops,obstacle,cinemaSightline}){
  const leaf=new T.DodecahedronGeometry(1,0);
  const trunk=new T.CylinderGeometry(.7,1,1,7);
  const blades=[];
@@ -337,6 +337,7 @@ function campusPlanting({T,part,roads,allowed,alt,noise,roadClear,stops,obstacle
     if(!position(px,pz,[[2,0],[-2,0],[0,2],[0,-2]],2.65))continue;
     if(Umuttepe.destinations.some(b=>Math.hypot(px-b.go[0],pz-b.go[1])<2))continue;
     const y=alt(px,pz),size=.72+noise()*.61;
+    if(cinemaSightline?.(px,pz))continue;
     obstacle(px,pz,.58*size,.58*size,0,'round',.145*size);
     part(px,y+1.75*size,pz,.29*size,3.6*size,.29*size,0x755b44,0,trunk);
     for(let j=0;j<7;j++){
