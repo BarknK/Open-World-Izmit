@@ -260,6 +260,7 @@ function buildCoast(){
 }
 function launchBoat(x,z,ferry){
   const b=group(moving,x,0,z);
+  b.userData.radius=ferry?15:9;
   if(ferry){
     soft(b,0x173b59,0,-.12,0,6.7,1.55,23);
     soft(b,white,0,.62,0,6.8,.72,22.9);
@@ -292,6 +293,7 @@ function launchBoat(x,z,ferry){
 class Tram {
   constructor(x,direction,offset){
     this.root=group(moving,x,0,-14);
+    this.root.userData.radius=15;
     this.direction=direction;
     this.time=offset;
     this.doors=[];
@@ -376,7 +378,7 @@ function createSeasideLife(){
 }
 function updateCoast(dt,t){
   water.material.uniforms.clock.value=t;
-  scene.fog.density=.017-.009*clamp((pos.x-80)/53,0,1);
+  scene.fog.density=(.017-.009*clamp((pos.x-80)/53,0,1))/HUD.viewRatio();
   for(const tram of trams) tram.update(dt);
   for(const vehicle of traffic){
     const p=vehicle.root.position;

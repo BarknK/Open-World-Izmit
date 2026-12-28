@@ -9,7 +9,7 @@ function client(){
 const elements=new Map();
 THREE.WebGLRenderer=class {shadowMap={};capabilities={getMaxAnisotropy:()=>1};setPixelRatio=fake;setSize=fake;render=fake};
 const context=vm.createContext({Math,assert,THREE,document:{body:el(),addEventListener:fake,getElementById:id=>{if(!elements.has(id))elements.set(id,el());return elements.get(id)},createElement:el,querySelector:q=>q.startsWith('dialog')?null:el()},window:el(),requestAnimationFrame:fake,innerWidth:1280,innerHeight:720,devicePixelRatio:1,performance,console});
-for(const [,file] of fs.readFileSync('izmit.html','utf8').matchAll(/<script src="([^"]+)"/g)){
+for(const [,file] of fs.readFileSync('izmit.html','utf8').matchAll(/<script (?:data-)?src="([^"]+)"/g)){
  if(file!=='three.min.js')vm.runInContext(fs.readFileSync(file,'utf8'),context,{filename:file});
 }
 
@@ -95,6 +95,14 @@ test('Peron, walls, car clearance, pedestrian recovery and return to city',()=>{
    return drive.speed;
   }
   assert(accelerate(true)>accelerate(false)+3);
+  resetMovementInput();
+  drive.speed=0;
+  $('boost').onpointerdown({pointerId:21});
+  drive.step(.04);
+  assert(drive.speed>0);
+  $('run').onpointerdown({pointerId:22});
+  drive.step(.05);
+  assert.equal(drive.speed,0);
   // The stick, camera and pedals must not cancel each other's pointer.
   resetMovementInput();
   stick.onpointerdown({pointerId:1,clientX:50,clientY:16});
@@ -107,6 +115,17 @@ test('Peron, walls, car clearance, pedestrian recovery and return to city',()=>{
   assert(running&&joystick.y>.95);
   resetMovementInput();
   assert(!running&&!touchBoost&&joystick.y===0&&cameraPointers.size===0);
+  // Floating touch control starts neutral, follows the first finger, and can move between gestures.
+  stickZone.onpointerdown({currentTarget:stickZone,pointerId:8,clientX:61,clientY:354});
+  assert.equal(joystick.y,0);
+  stickZone.onpointermove({pointerId:8,clientX:61,clientY:299});
+  assert(joystick.y>.95);
+  stickZone.onpointercancel({pointerId:8});
+  assert(!stickOrigin&&!joystick.y);
+  stickZone.onpointerdown({currentTarget:stickZone,pointerId:9,clientX:126,clientY:312});
+  assert.equal(stickOrigin.x,126);
+  assert.equal(joystick.x,0);
+  resetMovementInput();
   // The diagonal bench on the bend opposite Kampüs Mescit used to stop W
   // despite a visible gap between the kerb and the car.
   const mescitBench=[93.25157456278956,321.44231835775156];
@@ -131,6 +150,15 @@ test('Peron, walls, car clearance, pedestrian recovery and return to city',()=>{
   drive.reset();
   switchCampus();
   assert(!campusActive);
+  assert(!campusScene&&!Umuttepe&&!KOUDEM);
+  assert(scene&&obstacleCells.size&&walkers.length);
+  render(last+16);
+  showPlaces(true);
+  assert.equal(atlasPins.length,6);
+  selectFloor(0);
+  openLift();
+  selectFloor(-1);
+  assert.equal(floorIndex,-1);
  `,context);
 });
 
@@ -166,4 +194,17 @@ test('A rear contact allows separation but still blocks further overlap',()=>{
  assert(!blockedByCar(carBox(0,.03,0),behind,me));
  assert(blockedByCar(carBox(0,-.03,0),behind,me));
  assert(blockedByCar(carBox(0,.03,0),carBox(0,4.15,0),me));
+});
+
+test('Line 33 makes the trip in five seconds in both directions',()=>{
+ const transit=require('./transit');
+ for(const area of ['city','campus']){
+  const route=transit.start(area);
+  transit.step(route,4.99);
+  assert.equal(route.arrived,false);
+  transit.step(route,.01);
+  assert.equal(route.arrived,true);
+  assert.equal(route.elapsed,5);
+  assert.equal(transit.info(route).p,1);
+ }
 });

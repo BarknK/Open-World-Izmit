@@ -2,7 +2,7 @@
 const TransitWP07=(()=>{
 const stops=['Alemdar Kuzey Yan Yol','Mimar Sinan','15 Temmuz Milli İrade','Doğu Kışla çevresi','Eski İstanbul Caddesi','Prof. Baki Komsuoğlu Bulvarı','Üçtepeler Kavşak','Tonbul Sokak 1','Umuttepe B Kapısı 1','Umuttepe A Kapısı','KOÜ Hastane'];
 const back=['Umuttepe Peronlar','Umuttepe B Kapısı 2','Kabaoğlu Kavşağı','Tonbul Sokak','Üçtepeler Kavşak 1','Prof. Baki Komsuoğlu Bulvarı','Eski İstanbul Caddesi','Asri Mezarlık','Gazanfer Bilge Bulvarı','Fevziye Kuzey Yan Yol 1'];
-const duration=54;
+const duration=5;
 function start(from){if(!['city','campus'].includes(from))throw Error('Invalid origin');return {from,elapsed:0,arrived:false};}
 function step(t,dt){if(Number.isFinite(dt)&&dt>0)t.elapsed=Math.min(duration,t.elapsed+dt);t.arrived=t.elapsed>=duration;return t;}
 function info(t){const p=t.elapsed/duration, route=t.from==='city'?stops:back;return {p,current:route[Math.min(route.length-1,Math.floor(p*(route.length-1)))],destination:t.from==='city'?'KOÜ Hastane':'Fevziye · İzmit merkez'};}

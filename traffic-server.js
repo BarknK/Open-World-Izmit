@@ -16,7 +16,7 @@ class Traffic {
  step(dt,players){
   const campus=players.filter(p=>p.zone==='campus'&&!p.riding);
   const city=players.filter(p=>p.zone==='city'&&p.floor===-1);
-  for(const v of this.ring){
+  if(campus.length)for(const v of this.ring){
    const {curve,length}=v;
    if(this.ring.some(o=>o!==v&&o.curve===curve&&World.wrap(o.d-v.d,length)<6.4))continue;
    const d=(v.d+dt*v.v)%length,p=curve.getPointAt(d/length),a=curve.getTangentAt(d/length);
@@ -30,6 +30,7 @@ class Traffic {
    });
    if(!blocked)v.d=d;
   }
+  if(!city.length)return;
   for(let i=0;i<2;i++){
    const time=(this.trams[i]+dt)%50,z=World.tram(time,i?1:-1);
    if(!city.some(p=>Math.abs(p.x-(48+4*i))<1.8&&Math.abs(p.z-z)<13.6))this.trams[i]=time;
@@ -52,6 +53,7 @@ class Traffic {
   }
  }
  snapshot(zone){
+  if(zone==='bus')return {};
   if(zone==='campus')return {ring:this.ring.map(v=>round(v.d))};
   return {city:this.city.map(round),trams:this.trams.map(round),bus:{...this.bus,z:round(this.bus.z),wait:round(this.bus.wait)}};
  }

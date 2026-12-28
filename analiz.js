@@ -428,8 +428,7 @@ function classroomWalkable(x,z){
 
 // Indoor coordinates are local to the four stacked classrooms.
 function openPanel(id){
-  keys.clear(); drag=null; running=false;
-  stick.onlostpointercapture();
+  HUD.pauseInput();
   $(id).showModal();
 }
 function leaveSchool(){

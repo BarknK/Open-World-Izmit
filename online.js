@@ -10,21 +10,73 @@ const Online=(()=>{
  let clockOffset=null,warningUntil=0,playerName='',passengerHeading=null,rideHintAt=0,carDelay=.19;
  const transitSamples=[],chatQueue=[];
  let chatSince=0,chatSequence=0;
- const chatOpen=()=>$('worldChat').open;
+ const chatOpen=()=>!$('worldChatForm').hidden;
  function transit(){
   return active()&&snapshot?.trams?World.transitAt(transitSamples,clock()-.18):null;
  }
  function openChat(){
-  if(!active()||document.querySelector('dialog[open]'))return;
+  if(!active()||document.querySelector('dialog[open]')||Regions.busy())return;
+  HUD.pauseInput();
+  const log=$('worldChatLog'),follow=log.scrollHeight-log.scrollTop-log.clientHeight<24;
+  document.body.classList.add('typing');
+  $('worldChatForm').hidden=false;$('worldChatToggle').hidden=true;
+  $('worldChatText').focus({preventScroll:true});
+  if(follow||HUD.mobile())log.scrollTop=log.scrollHeight;
+ }
+ function closeChat(){
+  if(!chatOpen())return;
+  $('worldChatForm').hidden=true;$('worldChatToggle').hidden=false;
+  document.body.classList.remove('typing');
+  followPreview();
+  $('worldChatText').blur?.();$('worldChatStatus').textContent='';
   resetMovementInput();
-  $('worldChat').showModal();
-  $('worldChatText').focus();
+ }
+ const balloons=new Map(),screenPoint=new THREE.Vector3();
+ function clearBubbles(){
+  balloons.clear();$('bubbles').replaceChildren();
+ }
+ function addBubble(entry){
+  if(entry.zone!==local().zone||journey||clock()-entry.at>7)return;
+  const peer=peers.get(entry.sender);
+  if(entry.uid!==session.uid&&peer?.current?.uid!==entry.uid)return;
+  if(!balloons.has(entry.uid)){
+   const el=document.createElement('div');el.className='bubbleStack';el.hidden=true;
+   $('bubbles').append(el);balloons.set(entry.uid,{el,sender:entry.sender,items:[]});
+  }
+  const stack=balloons.get(entry.uid),line=document.createElement('span');
+  line.textContent=entry.text;
+  stack.el.append(line);stack.items.push({line,until:entry.at+7});
+  if(stack.items.length>3)stack.items.shift().line.remove();
+ }
+ function bubbles(){
+  if(!balloons.size)return;
+  const t=clock(),me=local();
+  for(const [uid,stack] of balloons){
+   const {el,items,sender}=stack;
+   while(items.length&&items[0].until<=t)items.shift().line.remove();
+   const mine=uid===session?.uid;
+   const peer=peers.get(sender),other=peer?.current;
+   if(!items.length||(!mine&&other?.uid!==uid)){
+    el.remove();balloons.delete(uid);continue;
+   }
+   const vehicleOwner=mine?ride:other.riding;
+   const host=vehicleOwner?peers.get(vehicleOwner):peer;
+   const point=mine?pos:vehicleOwner===session.id?pos:host?.root?.parent&&host.tag.position;
+   if(!point||(!mine&&other.floor!==me.floor)||point.distanceToSquared(pos)>32*32){el.hidden=true;continue;}
+   screenPoint.copy(point);
+   screenPoint.y+=mine||point===pos?2.22:.34;
+   screenPoint.project(camera);
+   const {x,y,z}=screenPoint;
+   if(z< -1||z>1||Math.abs(x)>1||Math.abs(y)>1){el.hidden=true;continue;}
+   el.style.transform='translate('+Math.round((1+x)*innerWidth/2)+'px,'+Math.round((1-y)*innerHeight/2)+'px) translate(-50%,-100%)';
+   if(el.hidden)el.hidden=false;
+  }
  }
  function receiveChat(data){
   if(data.chatAck===chatQueue[0]?.seq)chatQueue.shift();
   if(!data.chat?.length)return;
-  const log=$('worldChatLog'),preview=$('worldChatRecent');
-  const follow=log.scrollHeight-log.scrollTop-log.clientHeight<32;
+  const log=$('worldChatLog');
+  const follow=log.scrollHeight-log.scrollTop-log.clientHeight<24;
   for(const entry of data.chat){
    if(entry.id<=chatSince)continue;
    chatSince=entry.id;
@@ -33,16 +85,19 @@ const Online=(()=>{
    const content=document.createElement('span');
    content.textContent='  '+entry.text;
    line.append(author,content);log.append(line);
-   preview.append(line.cloneNode(true));
+   addBubble(entry);
   }
   while(log.children.length>50)log.firstElementChild.remove();
-  if(follow)log.scrollTop=log.scrollHeight;
-  while(preview.children.length>3)preview.firstElementChild.remove();
+  if(follow||HUD.mobile()&&!chatOpen())log.scrollTop=log.scrollHeight;
+ }
+ function followPreview(){
+  if(!HUD.mobile()||chatOpen())return;
+  const log=$('worldChatLog');
+  log.scrollTop=log.scrollHeight;
  }
  function clearChat(){
   chatSince=0;chatQueue.length=0;
-  $('worldChatLog').replaceChildren();
-  $('worldChatRecent').replaceChildren();
+  $('worldChatLog').replaceChildren();clearBubbles();
  }
  const queued=new Map();
  const active=()=>session?.id!=null&&clockOffset!==null;
@@ -57,14 +112,13 @@ const Online=(()=>{
   if(clockOffset===null||Math.abs(offset-clockOffset)>.5)clockOffset=offset;
   else clockOffset+=.14*(offset-clockOffset);
   carDelay+=.06*(Math.min(.36,.16+elapsed*.6)-carDelay);
-  snapshot={...data.traffic,at:data.clock};
-  if(snapshot.trams&&snapshot.at>(transitSamples.at(-1)?.at??-Infinity)){
+  if(data.traffic)snapshot={...data.traffic,at:data.clock};
+  if(snapshot?.trams&&snapshot.at>(transitSamples.at(-1)?.at??-Infinity)){
    if(snapshot.at-(transitSamples.at(-1)?.at??snapshot.at)>.65)transitSamples.length=0;
    transitSamples.push(snapshot);
    if(transitSamples.length>24)transitSamples.shift();
   }
-  receiveChat(data);
-  if(campusActive&&data.traffic.ring)campusScene.userData.drive.receive(data.hits);
+  if(campusActive&&data.hits)campusScene.userData.drive.receive(data.hits);
  }
  function candidate(){
   if(!active()||!campusActive||journey||ride||wanted||campusScene.userData.drive.driving)return;
@@ -160,13 +214,17 @@ const Online=(()=>{
     pos.z+=offset();
    }
   }
-  const present=new Set(data.players.map(p=>p.id));
-  for(const p of peers.values())if(!present.has(p.id)||p.id===data.id)removePeer(p);
+  session.uid=data.uid;
+  if(data.full){
+   const present=new Set(data.players.map(p=>p.id));
+   for(const p of peers.values())if(!present.has(p.id)||p.id===data.id)removePeer(p);
+  }
+  for(const id of data.removed||[])if(peers.has(id))removePeer(peers.get(id));
   for(const state of data.players){
    if(state.id===data.id)continue;
    const name=state.name||'Oyuncu '+state.id;
    const peer=peers.get(state.id);
-   if(peer?.name!==name){
+   if(peer?.name!==name||peer?.current?.uid!==state.uid){
     if(peer)removePeer(peer);
     peers.set(state.id,{id:state.id,name,vehicleSamples:[]});
    }
@@ -189,12 +247,12 @@ const Online=(()=>{
    dismount();message('Sürücü ayrıldı, araç hareket etti veya boş koltuk kalmadı.');
   }
   if(campusActive&&campusScene.userData.drive.driving){
-   const passengers=data.players.filter(p=>p.riding===data.id).length;
+   const passengers=nearby().filter(p=>p.riding===data.id).length;
    const label='V · Araçtan in  ('+passengers+'/3 yolcu)';
    if($('drive').textContent!==label)$('drive').textContent=label;
   }
-  syncRoster(data.players,data.id);
-  $('worldChatPreview').hidden=false;
+  if(data.roster)syncRoster(data.roster,data.id);
+  $('worldChat').hidden=false;
   if(performance.now()>warningUntil)notice.hidden=true;
  }
  function syncRoster(players,ownId){
@@ -210,16 +268,19 @@ const Online=(()=>{
     if(id===ownId)item.setAttribute('aria-current','true');
     return item;
    });
-   const container=$('playerNames'),scroll=container.parentElement.scrollTop;
+   $('playerCount').textContent=list.length+' çevrim içi';
+   const container=$('playerNames'),scroller=HUD.mobile()?container:container.parentElement;
+   const scroll=scroller.scrollTop;
    container.replaceChildren(...items);
-   container.parentElement.scrollTop=scroll;
+   scroller.scrollTop=scroll;
   }
   $('playerRoster').hidden=false;
  }
  function waitForConnection(text){
+  Cinema.suspend();
   clockOffset=null;
-  resetMovementInput();
-  if(chatOpen())$('worldChat').close();
+  HUD.pauseInput();
+  closeChat();
   const gate=$('connectionGate');
   if($('connectionStatus').textContent!==text)$('connectionStatus').textContent=text;
   if(!gate.open)gate.showModal();
@@ -243,7 +304,7 @@ const Online=(()=>{
    if(!s||s.riding||s.zone!==me.zone||Math.abs(me.x-s.x)>(lowPower?112:166)||Math.abs(me.z-s.z)>(lowPower?112:166)||s.floor!==me.floor||me.zone==='bus'){
     p.root?.removeFromParent();continue;
    }
-   if(!p.root)Object.assign(p,avatar(p.id,p.name));
+   if(!p.root){const saved=seed;Object.assign(p,avatar(p.id,p.name));seed=saved;}
    const parent=campusActive?campusScene:scene;
    const snap=p.root.parent!==parent||p.vehicle.root.visible!==s.car;
    if(p.root.parent!==parent)parent.add(p.root);
@@ -310,20 +371,42 @@ const Online=(()=>{
   if(token)fetch('/api/leave',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({token}),keepalive:true}).catch(()=>{});
  }
+ let regionEpoch=0;
+ function leaveRegion(){
+  dismount();regionEpoch++;snapshot=null;queued.clear();transitSamples.length=0;
+  if(session)session.ack=null;
+  for(const p of peers.values())removePeer(p);
+  clearBubbles();
+  rideButton.hidden=true;
+ }
  function disconnect(){
+  Cinema.reset();
   dismount();snapshot=null;clockOffset=null;queued.clear();transitSamples.length=0;rideButton.hidden=true;
-  clearChat();$('worldChatPreview').hidden=true;$('playerRoster').hidden=true;rosterKey='';
-  if(chatOpen())$('worldChat').close();
+  clearChat();$('worldChat').hidden=true;$('playerRoster').hidden=true;rosterKey='';
+  closeChat();$('rosterToggle').setAttribute('aria-expanded','false');
   if(session){clearTimeout(session.timer);release(session.token);session=null;}
   for(const p of peers.values())removePeer(p);
   notice.hidden=true;
  }
+ function refresh(){
+  if(!session||session.pending)return;
+  clearTimeout(session.timer);
+  poll(session);
+ }
  async function poll(s){
+  if(session!==s||s.pending)return;
+  s.pending=true;
+  try{await syncOnce(s);}finally{s.pending=false;}
+ }
+ async function syncOnce(s){
   if(session!==s)return;
   try{
-   const start=performance.now(),hits=[...queued.values()].slice(0,8);
+   const region=regionEpoch,start=performance.now(),hits=[...queued.values()].slice(0,8);
+   const chat=start>=(s.chatAfter||0)?chatQueue[0]:undefined;
+   if(chat)s.chatAfter=start+675;
+   const pose=local(),same=s.ack&&s.lastPose&&Object.keys(pose).every(k=>pose[k]===s.lastPose[k]);
    const response=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({token:s.token,name:s.token?undefined:playerName,pose:local(),ride:wanted,hits,chatSince,chat:chatQueue[0]}),signal:AbortSignal.timeout(5000)});
+    body:JSON.stringify({delta:true,ack:s.ack,token:s.token,name:s.token?undefined:playerName,pose:same?undefined:pose,ride:wanted||undefined,hits:hits.length?hits:undefined,chatSince,chat,...Cinema.request()}),signal:AbortSignal.timeout(5000)});
    if(session!==s){if(response.ok)release((await response.json()).token);return;}
    if(response.status===409){
     const status=await response.json();if(session!==s)return;
@@ -333,31 +416,37 @@ const Online=(()=>{
     return;
    }
    if(response.status===401){
-    s.token=null;s.id=null;dismount();transitSamples.length=0;clearChat();
-    for(const p of peers.values())hide(p);
+    s.token=null;s.id=null;Cinema.reset();leaveRegion();clearChat();
     waitForConnection('Oturum yenileniyor…');
    }
    else{
     if(!response.ok)throw Error();
     const data=await response.json();
     if(session!==s){release(data.token);return;}
-    s.token=data.token;s.errors=0;
+    s.token=data.token||s.token;s.errors=0;
+    if(region!==regionEpoch){s.timer=setTimeout(()=>poll(s),0);return;}
     for(const hit of hits)queued.delete(hit.id);
     receive(data,(performance.now()-start)/1000);
-    sync(data);resumeGame();
+    sync(data);receiveChat(data);Cinema.receive(data);s.ack=data.seq;s.lastPose=pose;resumeGame();
    }
   }catch{
    if(session!==s)return;
-   s.errors++;snapshot=null;transitSamples.length=0;
+   s.errors++;s.ack=null;snapshot=null;transitSamples.length=0;
    waitForConnection('Sunucuya ulaşılamıyor. Bağlantı yeniden deneniyor…');
   }
-  s.timer=setTimeout(()=>poll(s),s.errors?Math.min(10000,s.errors*1500):70);
+  s.timer=setTimeout(()=>poll(s),s.errors?Math.min(10000,s.errors*1500):document.hidden?1000:journey?240:70);
  }
  function init(start){
   startGame=start;notice=$('netMessage');rideButton=$('ride');
+  const toggle=$('rosterToggle');
+  toggle.onclick=()=>{
+   const expand=toggle.getAttribute('aria-expanded')!=='true';
+   toggle.setAttribute('aria-expanded',String(expand));
+   toggle.setAttribute('aria-label',$('playerCount').textContent+' · '+(expand?'Listeyi kapat':'Listeyi göster'));
+  };
   $('worldChatToggle').onclick=openChat;
-  $('worldChatClose').onclick=()=>$('worldChat').close();
-  $('worldChat').addEventListener('close',resetMovementInput);
+  $('worldChatClose').onclick=closeChat;
+  $('worldChatForm').hidden=true;
   $('worldChatForm').onsubmit=e=>{
    e.preventDefault();
    const input=$('worldChatText'),status=$('worldChatStatus'),value=input.value.trim();
@@ -382,6 +471,7 @@ const Online=(()=>{
    poll(session);
   }
   window.addEventListener('pagehide',disconnect);
+  window.addEventListener('resize',followPreview);
   window.addEventListener('pageshow',e=>{if(e.persisted)join();});
   const dialog=$('joinGame'),input=$('playerName');
   dialog.addEventListener('cancel',e=>e.preventDefault());
@@ -397,5 +487,5 @@ const Online=(()=>{
   dialog.showModal();
   if(!touchHardware?.matches)input.focus();
  }
- return {init,canPlay:()=>typeof location==='undefined'||active(),nearby,update,dots,offset,clock,traffic,transit,openChat,chatOpen,impact,active,mount,dismount,follow,riding:()=>!!ride};
+ return {init,message,refresh,bubbles,leaveRegion,closeChat,canPlay:()=>typeof location==='undefined'||active(),nearby,update,dots,offset,clock,traffic,transit,openChat,chatOpen,impact,active,mount,dismount,follow,riding:()=>!!ride};
 })();

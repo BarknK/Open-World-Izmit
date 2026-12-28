@@ -142,105 +142,69 @@ body.driving footer{display:none}
 #joinForm,#worldChatForm{display:flex;gap:8px;flex-wrap:wrap}
 #joinForm label{flex-basis:100%}
 #joinForm input,#worldChatForm input{min-width:0;flex:1;color:#eff9f5;background:#061f29;border:1px solid #ffffff50;border-radius:10px;padding:10px 12px;font:inherit;touch-action:auto}
-#worldChatPreview{position:fixed;left:24px;bottom:190px;width:min(260px,38vw);padding:7px 9px;border-radius:12px}
-#worldChatToggle{width:auto;min-height:34px;height:auto;border-radius:8px;padding:5px 9px;font-size:12px;background:#27616a;color:#fff}
-#worldChatRecent{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
-#worldChatRecent p{margin:0 0 5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#worldChatRecent strong{color:#ffdb9d}
-body.travelling #worldChatPreview{bottom:24px}
-#worldChatLog{height:min(38dvh,260px);overflow:auto;overflow-wrap:anywhere;touch-action:pan-y;user-select:text;margin:12px 0}
-#worldChatLog p{margin:0 0 8px}
-#worldChatLog strong{color:#ffdb9d}
-#worldChatStatus{min-height:1.3em;margin:8px 0 0;font-size:12px}
 #touchCamera,#boost{display:none}
 #stick,#run,#boost{touch-action:none}
 #joinForm input,#worldChatForm input{font-size:16px;user-select:text}
 #messages,dialog{overscroll-behavior:contain}
-@media (any-pointer:coarse),(max-width:830px),(max-height:480px) and (orientation:landscape){
- body{
-  --hud-left:max(12px,env(safe-area-inset-left));
-  --hud-right:max(12px,env(safe-area-inset-right));
-  --hud-top:max(10px,env(safe-area-inset-top));
-  --hud-bottom:max(14px,env(safe-area-inset-bottom));
-  --touch-stick:clamp(88px,24vmin,128px);
-  --touch-button:clamp(52px,13vmin,70px);
- }
- footer,#drivingGuide,body.driving #drivingGuide{display:none}
- header,body.kou header{left:var(--hud-left);top:var(--hud-top);max-width:calc(100% - var(--hud-left) - var(--hud-right) - 144px);min-height:44px}
- header h1,body.kou h1{font-size:clamp(13px,3.7vw,18px);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
- nav{right:var(--hud-right);top:var(--hud-top);gap:4px}
- nav button{width:44px;height:44px}
- #playerRoster{left:var(--hud-left);top:calc(var(--hud-top) + 65px);width:min(160px,42vw);max-height:66px;padding:4px 7px}
- #playerNames{font-size:11px;line-height:1.5}
- #map,body.kou #map{left:var(--hud-left);top:calc(var(--hud-top) + 139px);bottom:auto;width:clamp(76px,22vmin,116px);height:auto;aspect-ratio:1}
- #volumeControl{right:var(--hud-right);top:calc(var(--hud-top) + 51px);height:38px}
- #volumeControl input{width:clamp(60px,16vw,105px)}
- #campusPreview{right:var(--hud-right);top:calc(var(--hud-top) + 96px);height:44px;max-width:47vw;padding:0 11px;text-align:center}
- body.kou:not(.travelling) #drive{right:var(--hud-right);top:calc(var(--hud-top) + 146px);height:44px;max-width:48vw;padding:0 10px}
- #ride,body.riding #ride{right:var(--hud-right);top:calc(var(--hud-top) + 196px);height:44px;max-width:48vw}
- #levels{top:calc(var(--hud-top) + 98px);right:var(--hud-right);left:auto;transform:none}
- body:has(#levels:not([hidden])) #volumeControl{top:calc(var(--hud-top) + 51px)}
- #stick{display:grid;place-items:center;left:var(--hud-left);bottom:var(--hud-bottom);width:var(--touch-stick);height:var(--touch-stick);border-radius:50%;background:#16323eaa;border:2px solid #fff8}
- #stick i{width:43%;height:43%;border-radius:50%;background:#fffddf;box-shadow:0 3px 10px #0004}
- #run,#boost{
-  display:flex;position:fixed;right:var(--hud-right);bottom:var(--hud-bottom);
-  width:var(--touch-button);height:var(--touch-button);font-size:13px;font-weight:bold;
- }
- #run[data-held],#boost[data-held]{background:#ffde96;color:#14333c}
- #boost{display:none;right:calc(var(--hud-right) + var(--touch-button) + 6px)}
- body.driving #boost{display:flex}
- #touchCamera{
-  position:fixed;top:auto;min-height:44px;width:auto;border-radius:11px;padding:0 11px;
- }
- #touchCamera{display:flex;right:var(--hud-right);bottom:calc(var(--hud-bottom) + var(--touch-button) + 9px)}
- #worldChatPreview{left:var(--hud-left);bottom:calc(var(--hud-bottom) + var(--touch-stick) + 8px);width:min(168px,44vw);padding:5px 7px}
- #worldChatRecent{font-size:11px}
- #worldChatRecent p:nth-last-child(n+3){display:none}
- #worldChatToggle{font-size:11px;min-height:38px}
- #action{bottom:calc(var(--hud-bottom) + var(--touch-stick) + 115px);max-width:78vw;min-height:44px;text-align:center}
- body.driving #speed{bottom:calc(var(--hud-bottom) + var(--touch-stick) + 6px)}
- #campusNotice{left:var(--hud-left);top:calc(var(--hud-top) + 146px + clamp(76px,22vmin,116px));right:auto;bottom:auto;font-size:9px;max-width:min(160px,44vw)}
- body:is(.riding,.driving,.travelling) #touchCamera,body.travelling #boost{display:none}
- body.riding #worldChatPreview,body.travelling #worldChatPreview{bottom:var(--hud-bottom)}
- dialog{max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));overflow:auto}
- dialog button{min-height:44px}
- #kouList{height:clamp(76px,20dvh,230px)}
- #places #atlas{width:auto;height:auto;max-width:100%;max-height:42dvh;margin:auto}
- #places button{height:auto;min-height:44px}
- #worldChatLog{height:clamp(60px,33dvh,260px)}
-}
-@media (max-height:480px) and (orientation:landscape){
- body{--touch-stick:84px;--touch-button:48px}
- #map,body.kou #map{left:calc(var(--hud-left) + min(160px,42vw) + 8px);top:calc(var(--hud-top) + 65px);width:76px}
- #worldChatPreview{width:min(150px,35vw)}
- #worldChatRecent p:nth-last-child(n+2){display:none}
- #action{bottom:calc(var(--hud-bottom) + 66px);max-width:48vw}
- #campusNotice{display:none}
- body.driving #speed{bottom:var(--hud-bottom);font-size:15px;padding:8px 13px}
- #journeyPanel{bottom:var(--hud-bottom,12px)!important}
- #worldChatLog{height:clamp(58px,28dvh,160px)}
- .kouGrid{display:grid;grid-template-columns:1fr 1fr}
- #kouAtlas{max-height:54dvh;width:auto;max-width:100%;margin:auto}
-}
 </style>
+<link rel="stylesheet" href="hud.css">
 </head>
 <body>
+<div id="screenProjection" hidden></div>
 <canvas id="view" aria-label="İzmit Yürüyüş Yolu üç boyutlu gezinti"></canvas>
+<div id="stickZone" aria-label="Hareket alanı"></div>
 <header class="glass">
  <span><svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg></span>
  <div><small>İZMİT · KOCAELİ</small><h1 id="location">Yürüyüş Yolu</h1></div>
 </header>
 <nav>
- <button id="travel" class="glass" aria-label="Şehir haritası" title="Harita (H)" aria-controls="places" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg></button>
- <button id="music" class="glass" title="Müziği aç / kapat (M)" aria-label="Müzik" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-3v12M9 10l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/><path class="slash" d="M3 3l18 18" stroke-width="2.5"/></svg></button>
+ <button id="travel" class="glass" aria-label="Şehir haritası" title="Harita (M)" aria-controls="places" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg></button>
+ <button id="music" class="glass" title="Müziği aç / kapat (P)" aria-label="Müzik" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-3v12M9 10l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/><path class="slash" d="M3 3l18 18" stroke-width="2.5"/></svg></button>
  <button id="full" class="glass" title="Tam ekran (F)" aria-label="Tam ekran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+ <button type="button" class="glass" id="touchCamera" aria-pressed="false" aria-label="Kamera açısını değiştir" title="Kamera"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11H2V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+ <button id="settingsButton" class="glass" aria-label="Ayarlar" title="Ayarlar" aria-controls="preferences"><svg viewBox="0 0 24 24"><path d="M4 6h8m4 0h4M4 12h3m4 0h9M4 18h10m4 0h2"/><circle cx="14" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button>
 </nav>
-<aside id="playerRoster" class="glass" aria-label="Oyuncular" hidden><ul id="playerNames"></ul></aside>
+<output id="fps" hidden></output>
+<div id="bubbles" aria-hidden="true"></div>
+<section id="loading" role="status" hidden><b id="loadingText">Harita yükleniyor…</b><button id="retryLoad" hidden>Yenile</button></section>
+<div id="cinemaControls" hidden>
+ <button id="cinemaMenu" title="Açık hava sineması (B)"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M10 8l5 3-5 3z"/></svg>Sinema</button>
+ <button id="cinemaAudio" hidden>Sesi aç</button>
+ <button id="cinemaExit" hidden>Geri dön</button>
+</div>
+<dialog id="cinemaDialog" aria-labelledby="cinemaTitle">
+ <small>UMUTTEPE · A KAPISI</small>
+ <h2 id="cinemaTitle">Açık hava sineması</h2>
+ <button type="button" id="cinemaClose" class="close" aria-label="Kapat">×</button>
+ <p id="nowShowing"></p>
+ <form id="cinemaForm">
+  <label for="cinemaURL">YouTube bağlantısı</label>
+  <input id="cinemaURL" required maxlength="1500" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off">
+  <label id="liveOption"><input type="checkbox" id="cinemaLive"> Canlı yayın</label>
+  <div id="cinemaError" role="alert"></div>
+  <button type="submit" id="cinemaStart">Herkes için başlat</button>
+ </form>
+ <div id="cinemaActions">
+  <button id="cinemaWatch">Ekrana bak</button>
+  <button id="cinemaStop" hidden>Yayını kapat</button>
+ </div>
+ <p class="cinemaNote">Yayın kampüste ortaktır. Ses ayarı sana özeldir. Yalnızca YouTube’un yerleştirmeye izin verdiği videolar oynatılabilir.</p>
+</dialog>
+<dialog id="preferences" aria-labelledby="settingsTitle">
+ <small>İZMİT · UMUTTEPE</small>
+ <h2 id="settingsTitle">Ayarlar</h2>
+ <button type="button" class="close" id="settingsClose" aria-label="Ayarları kapat">×</button>
+ <label>Grafik kalitesi<select id="quality"><option value="low">Düşük</option><option value="medium">Orta</option><option value="high">Yüksek</option></select></label>
+ <label>Gölgeler<input id="shadows" type="checkbox"></label>
+ <label>Görüş mesafesi<input id="distance" type="range" min="45" max="140" step="5"><output for="distance" id="distanceOut"></output></label>
+ <label>Fare hassasiyeti<input id="sensitivity" type="range" min="20" max="250" step="5"><output for="sensitivity" id="sensitivityOut"></output></label>
+ <label>HUD boyutu<input id="hudSize" type="range" min="80" max="125" step="5"><output for="hudSize" id="hudSizeOut"></output></label>
+ <label>HUD opaklığı<input id="opacity" type="range" min="35" max="100" step="5"><output for="opacity" id="opacityOut"></output></label>
+ <label>FPS göstergesi<input id="showFps" type="checkbox"></label>
+ <label id="soundLevel">Müzik sesi<input type="range" id="mobileVolume" min="0" max="100"></label>
+ <button id="settingsFull">Tam ekran</button>
+</dialog>
 <div id="netMessage" class="glass" role="status" hidden></div>
-<aside id="worldChatPreview" class="glass" aria-label="Son sohbet mesajları" hidden>
- <div id="worldChatRecent"></div>
- <button type="button" id="worldChatToggle" aria-controls="worldChat">Sohbet yaz</button>
-</aside>
 <dialog id="joinGame" aria-labelledby="joinTitle">
 <h2 id="joinTitle" tabindex="-1" autofocus>Oyuncu adını seç</h2>
  <form id="joinForm">
@@ -254,24 +218,33 @@ body.travelling #worldChatPreview{bottom:24px}
  <p id="connectionStatus" role="status"></p>
  <a id="connectionLink" href="https://ban-ban-sos.onrender.com/" hidden>Çevrim içi oyunu aç</a>
 </dialog>
-<dialog id="worldChat" aria-labelledby="worldChatTitle">
- <h2 id="worldChatTitle">Ortak sohbet</h2>
- <button type="button" id="worldChatClose" class="close" aria-label="Sohbeti kapat">×</button>
+<div id="leftHud">
+<aside id="playerRoster" aria-label="Oyuncular" hidden>
+ <button id="rosterToggle" type="button" aria-expanded="false" aria-controls="playerNames" aria-label="Çevrim içi oyuncuları göster">
+  <i></i><span id="playerCount"></span>
+  <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+ </button>
+ <ul id="playerNames"></ul>
+</aside>
+<aside id="worldChat" aria-label="Global sohbet" hidden>
  <div id="worldChatLog" role="log" aria-label="Sohbet mesajları" tabindex="0"></div>
- <form id="worldChatForm">
-  <input id="worldChatText" aria-label="Mesaj" maxlength="200" placeholder="Mesaj yaz…" autocomplete="off" enterkeyhint="send" required>
+ <button type="button" id="worldChatToggle" aria-label="Sohbet yaz" aria-controls="worldChatForm"><svg viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-3H3V6a2 2 0 0 1 2-2Z"/><path d="M7 9h10M7 13h6"/></svg><span>Sohbet yaz　↵</span></button>
+ <form id="worldChatForm" hidden>
+  <input id="worldChatText" aria-label="Mesaj" maxlength="200" placeholder="Herkese yaz…" autocomplete="off" enterkeyhint="send" required>
   <button type="submit">Gönder</button>
+  <button type="button" id="worldChatClose" aria-label="Sohbeti kapat">×</button>
  </form>
- <p id="worldChatStatus" role="status"></p>
-</dialog>
+ <div id="worldChatStatus" role="status"></div>
+</aside>
+</div>
 <button id="campusPreview" class="glass">Umuttepe’ye hızlı git</button>
 <button id="ride" hidden>G · Yolcu ol</button>
 <button id="drive" title="W/S gaz ve geri vites, A/D direksiyon, Boşluk fren, Shift hızlan">V  ·  Araca bin</button>
 <output id="speed" class="glass">0 km/sa</output>
-<div id="drivingGuide" class="glass">W / S　Gaz ve geri vites　 ·　 A / D　Direksiyon　 ·　 Shift　Hızlan　 ·　 Boşluk　Fren　 ·　 H　Harita</div>
+<div id="drivingGuide" class="glass">W / S　Gaz ve geri vites　 ·　 A / D　Direksiyon　 ·　 Shift　Hızlan　 ·　 Boşluk　Fren　 ·　 M　Harita</div>
 <div id="campusNotice" hidden><span id="campusHeight"></span> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap katkıcıları</a> · Copernicus DEM</div>
 <dialog id="campusPlan" aria-labelledby="planTitle">
-<button id="kouClose" class="close" aria-label="Kapat">×</button>
+<button autofocus id="kouClose" class="close" aria-label="Kapat">×</button>
 <small>KOCAELİ ÜNİVERSİTESİ • %72 ÖLÇEK</small>
 <h2 id="planTitle">Umuttepe</h2>
 <div class="kouGrid">
@@ -294,6 +267,7 @@ body.travelling #worldChatPreview{bottom:24px}
 </div>
 <dialog id="places" aria-labelledby="atlasTitle">
  <h2 id="atlasTitle">İzmit haritası</h2><button class="close" aria-label="Kapat">×</button>
+ <button id="go33" title="Alemdar durağına git · Umuttepe yönü"><kbd>33</kbd>Alemdar durağı</button>
  <canvas id="atlas" width="1800" height="700" aria-label="Şehir planı ve konumun"></canvas>
  <div id="destinations">
  <button><kbd>1</kbd> Yürüyüş Yolu</button>
@@ -303,10 +277,10 @@ body.travelling #worldChatPreview{bottom:24px}
  <button><kbd>5</kbd> Analiz Özel Öğretim</button>
  <button><kbd>6</kbd> Milli İrade Meydanı</button>
  </div>
- <button id="go33"><kbd>33</kbd>Alemdar durağına git · Umuttepe yönü</button>
+
 </dialog>
 <section id="journeyPanel" hidden class="glass" style="position:fixed;left:50%;bottom:18%;transform:translateX(-50%);z-index:20;padding:16px;max-width:90%;text-align:center">
-<strong id="route33">33 · Yolcu kamerası</strong><p>Temsili güzergâh · Zaman sıkıştırılmış</p><p id="journeyStatus" aria-live="polite"></p><progress id="journeyProgress" max="1" value="0"></progress><button id="journeyExit" disabled>Varışta in</button></section>
+<strong id="route33">33 · Yolcu kamerası</strong><p>Temsili güzergâh · 5 saniye</p><p id="journeyStatus" aria-live="polite"></p><progress id="journeyProgress" max="1" value="0"></progress><button id="journeyExit" disabled>Varışta in</button></section>
 
 <button id="levels" class="glass" hidden>Kat seç</button>
 <button id="action" hidden></button>
@@ -320,32 +294,36 @@ body.travelling #worldChatPreview{bottom:24px}
 <footer class="glass">
  <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Yürü</span>
  <span><kbd>Shift</kbd> Koş</span>
- <span><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 2v8M5 10h14"/></svg>Sürükle ve bak</span>
+ <span><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 2v8M5 10h14"/></svg>Tıkla ve bak</span>
  <span><kbd>C</kbd> Kamera</span>
- <span><kbd>H</kbd> Harita</span>
+ <span><kbd>M</kbd> Harita</span>
 </footer>
 <div id="stick" aria-label="Hareket ve sürüş çubuğu"><i></i></div>
 <button type="button" class="glass" id="run">Koş</button>
-<button type="button" class="glass" id="boost">Hızlan</button>
-<button type="button" class="glass" id="touchCamera" aria-pressed="false">Kamera</button>
+<button type="button" class="glass" id="boost" aria-label="Gaz ve hızlanma">Gaz</button>
+
 <div id="error" hidden>Bu 3B sahne için WebGL gerekiyor. Chrome veya Edge’de donanım hızlandırmayı etkinleştirip sayfayı yenileyin.</div>
-<audio id="song" src="izmit.mp3" loop preload="auto"></audio>
+<audio id="song" src="izmit.mp3" loop preload="none"></audio>
 <script src="three.min.js"></script>
 <script src="binalar.js"></script>
 <script src="sahil.js"></script>
 <script src="yayalar.js"></script>
 <script src="analiz.js"></script>
-<script src="umuttepe-osm.js"></script>
-<script src="umuttepe-dem.js"></script>
-<script src="umuttepe-trees.js"></script>
+<script data-src="umuttepe-osm.js"></script>
+<script data-src="umuttepe-dem.js"></script>
+<script data-src="umuttepe-trees.js"></script>
 <script src="world.js"></script>
-<script src="campus-detail.js"></script>
-<script src="campus-life.js"></script>
-<script src="campus-shops.js"></script>
-<script src="campus.js"></script>
+<script data-src="campus-detail.js"></script>
+<script data-src="campus-life.js"></script>
+<script data-src="campus-shops.js"></script>
+<script data-src="campus.js"></script>
 <script src="transit.js"></script>
 <script src="environment.js"></script>
+<script src="cinema.js"></script>
 <script src="online.js"></script>
+<script src="hud.js"></script>
+<script src="regions.js"></script>
+<script src="city.js"></script>
 <script src="izmit.js"></script>
 </body>
 </html>

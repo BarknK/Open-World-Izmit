@@ -2,6 +2,12 @@
 
 İzmit Çarşı ve Umuttepe Kampüsü’nde çevrim içi gezinti oyunu. WebGL destekli bir tarayıcı ve çalışan bir oyun sunucusu gerekir.
 
+## A Kapısı açık hava sineması
+
+Umuttepe Peronlar yakınında **Sinema** düğmesine veya **B** tuşuna bas. YouTube bağlantısını yapıştır ve **Herkes için başlat** seçeneğini kullan. Canlı yayın izliyorsan **Canlı yayın** kutusunu işaretle. Ekrana bakan oyuncular aynı yayına katılır. Herkes **Sesi aç** ile kendi sesini yönetir. **Ekrana bak** görüntüyü ortalar, **Geri dön** veya **Esc** oyuna döndürür.
+
+Peronlara yakın oyuncular yayını değiştirebilir veya **Yayını kapat** ile bitirebilir. Sunucu yeniden başladığında seçim sıfırlanır. Video doğrudan YouTube oynatıcısından gelir. Başka sitelerde oynatılmasına izin verilen videolar gerekir.
+
 ## İnternete açma
 
 ### 1. GitHub deposunu hazırla
@@ -43,22 +49,31 @@ Node.js 20 veya üstü kurulu bir bilgisayarda proje klasöründe aşağıdaki k
 
 [Yerel oyunu aç](http://localhost:8080). Terminal açık kaldığı sürece sunucu çalışır. Durdurmak için Ctrl+C kullan. Bağlantı koptuğunda oyun duraklar ve otomatik yeniden bağlanmayı bekler.
 
+## Arayüz ve haritalar
+
+Sağ üstteki ayar düğmesinden grafik kalitesini, gölgeleri, görüş mesafesini, fare hassasiyetini, HUD boyutunu ve opaklığını, FPS göstergesini ve tam ekranı ayarlayabilirsin. Görüntü ve kontrol ayarları tarayıcıda saklanır. Mobilde ses seviyesi de bu menüdedir. Tam ekran ve yatay yön tarayıcının iznine bağlıdır.
+
+İzmit ve Umuttepe aynı sunucudaki ayrı bölgelerdir. İsim listesi ve sohbet ortaktır. PC'de sohbet sol altta, mini harita sağ alttadır. Mobilde sol üstteki çevrim içi sayısına dokunarak isim listesini açıp kapatabilirsin. Harita simgesiyle büyük haritayı açabilirsin. Baş üstü mesajları aynı bölgede yakındaki oyuncularda 7 saniye görünür. Sunucu son 50 mesajı bellekte tutar.
+
+Bölge geçişleri için `regions.js`, şehir kurulumu için `city.js`, arayüz için `hud.js` ve `hud.css` de dağıtıma dahil edilmelidir. Sistem doğrudan dosya açılarak çalışmaz. Tüm oyun dosyalarını aynı dizinde tut. Yerel yük testi için yalnızca kendi bilgisayarında `node bench.cjs` çalıştırabilirsin.
+
 ## Kontroller
 
-Telefon ve tablette sol çubuğu kullanarak yürü veya araç sür. Kamerayı çevirmek için oyun alanını tek parmakla sürükle. Yürürken iki parmakla kamera mesafesini ayarlayabilir, Kamera düğmesiyle bakış açısını değiştirebilirsin. Araç sürerken sağdaki Hızlan ve Fren düğmelerini basılı tut.
+Telefon ve tablette sol alt alana dokunup parmağını kaydırarak yürü veya araç sür. Çubuk ilk dokunduğun yerde belirir ve parmağını kaldırınca kaybolur. Kamerayı çevirmek için oyun alanını tek parmakla sürükle. Yürürken iki parmakla kamera mesafesini ayarlayabilir, Kamera düğmesiyle bakış açısını değiştirebilirsin. Sağdaki uzun gaz pedalı tek başına hızlandırır. Soldaki geniş pedal fren yapar. Çubukla direksiyonu kontrol et, geri gitmek için aşağı çek. Kamera düğmesi üst sıradadır. 33 yolculuğu iki yönde de 5 saniye sürer. Varışta in düğmesi etkinleşir.
 
 | Tuş | İşlev |
 | --- | --- |
 | W A S D veya yön tuşları | Yürü veya sür |
 | Shift | Yürürken koş, gaz verirken hızlan |
-| Q / E veya sürükleme | Yürürken kamerayı döndür |
+| Oyun alanına tıkla | Fareyle bak. Esc ile imleci bırak. Q ve E ile de dönebilirsin |
 | V | Kampüste araca bin veya in |
 | G | Duran başka bir araca yolcu olarak bin veya in |
 | Boşluk | Fren |
-| H | Harita, hedef seçimi ve hızlı ulaşım |
-| T | Ortak sohbete mesaj yaz. Son mesajlar ekranın solunda görünür |
+| M | Bulunduğun bölgenin haritasını aç veya kapat |
+| Enter veya T | Sohbeti aç. Enter ile gönder, Esc ile yazmayı bırak |
 | R | Yakındaki nesneyle etkileşim veya otobüse binme |
-| M | Müzik |
+| P | Müzik |
+| F | Tam ekrana geç veya çık |
 
 Kampüs haritasında yatay mesafeler kaynak verinin %72’sidir. 33 peronu A Kapısı’nın dışındadır. Asfalt ve çimen aynı hız ayarını kullanır. Araç bir NPC’ye temas ettiğinde hızını korur. Açık alan varsa NPC 2–3 metre ötede oturur halde yere iner, ayağa kalkıp rotasına döner. Bina, duvar, araç ve diğer oyuncu çarpışmaları ayrı işlenir.
 

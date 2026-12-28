@@ -120,6 +120,7 @@ function campusSurfaces(T,scene,roads,buildings,areas,stops,canvas,noise){
   local.needsUpdate=true;
  }
  scene.userData.updateSurface=update;
+ scene.userData.surfaceTextures=[local,lawn];
  return map=>{
   const material=new T.MeshLambertMaterial({map});
   material.onBeforeCompile=shader=>{

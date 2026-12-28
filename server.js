@@ -9,9 +9,9 @@ const path=require('node:path');
 const {randomUUID}=require('node:crypto');
 
 const html=fs.readFileSync(path.join(__dirname,'izmit.html'),'utf8');
-const publicFiles=new Set(['izmit.html','izmit.mp3','three.LICENSE.txt','License-COPDEM-30.pdf',
- 'WP09.txt','WP06-KAYNAKLAR.txt','WP07-KAYNAKLAR.txt',...Array.from(html.matchAll(/<script src="([\w.-]+\.js)"/g),m=>m[1])]);
-const mime={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',mp3:'audio/mpeg',pdf:'application/pdf',txt:'text/plain; charset=utf-8'};
+const publicFiles=new Set(['izmit.html','hud.css','izmit.mp3','three.LICENSE.txt','License-COPDEM-30.pdf',
+ 'WP09.txt','WP06-KAYNAKLAR.txt','WP07-KAYNAKLAR.txt',...Array.from(html.matchAll(/<script (?:data-)?src="([\w.-]+\.js)"/g),m=>m[1])]);
+const mime={css:'text/css; charset=utf-8',html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',mp3:'audio/mpeg',pdf:'application/pdf',txt:'text/plain; charset=utf-8'};
 
 function state(p){
  if(!p||!['city','campus','bus'].includes(p.zone)||typeof p.car!=='boolean'||
@@ -35,12 +35,51 @@ function cleanText(value,max){
 function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
  const slots=new Map(),traffic=new Traffic(),hits=new Map(),limit=playerLimit(capacity);
  const chat=[];
- let chatSequence=0;
+ // Only the YouTube ID and server clock are shared. No media passes through Node.
+ let show=null,showVersion=0,changedAt=-Infinity;
+ function cinemaSync(slot,data,time){
+  if(slot.pose.zone!=='campus')return {};
+  const action=data.cinema;
+  let cinemaAck;
+  if(action&&Number.isSafeInteger(action.seq)&&action.seq>0){
+   if(action.seq===slot.cinemaAck?.seq)cinemaAck=slot.cinemaAck;
+   else{
+    const {video,seq,live}=action;
+    let error='';
+    if(typeof video!=='string'||video!==''&&!/^[a-zA-Z0-9_-]{11}$/.test(video))error='Geçersiz video.';
+    else if(Math.hypot(slot.pose.x-18,slot.pose.z+20.16)>94)error='Yayını değiştirmek için A Kapısı peronlarına yaklaş.';
+    else if(time-changedAt<3000&&!(video===''&&show?.owner===slot.uid))error='Yayını değiştirmek için birkaç saniye bekle.';
+    else{
+     changedAt=time;showVersion++;
+     show=video?{video,live:live===true,at:(time-epoch)/1000,name:slot.name,owner:slot.uid}:null;
+    }
+    slot.cinemaAck=cinemaAck={seq,error};
+   }
+  }
+  if(data.cinemaVersion===showVersion)return {cinemaAck};
+  return {cinemaAck,cinemaVersion:showVersion,show};
+ }
+ let chatSequence=0,memberSequence=0,rosterVersion=0,hitVersion=0;
+ const rooms=new Map(['city','campus','bus'].map(zone=>[zone,new Map()]));
+ const snapshots=new Map();
+ function drop(token){
+  const slot=slots.get(token);
+  if(!slot)return;
+  rooms.get(slot.pose.zone).delete(slot.id);
+  slots.delete(token);rosterVersion++;
+  for(const other of slots.values()){
+   if(other.ride===slot.id)other.ride=null;
+  }
+ }
  const epoch=now();
+ let reapAt=epoch;
  let last=epoch,checkAt=performance.now(),baseline=performance.eventLoopUtilization(),hot=false;
  function advance(time){
-  for(const [token,s] of slots)if(time-s.time>15000)slots.delete(token);
-  for(const [id,h] of hits)if((time-epoch)/1000-h.at>5)hits.delete(id);
+  if(time>=reapAt){
+   reapAt=time+200;
+   for(const [token,s] of slots)if(time-s.time>15000)drop(token);
+   for(const [id,h] of hits)if((time-epoch)/1000-h.at>5){hits.delete(id);hitVersion++;}
+  }
   if(performance.now()-checkAt>=3000){
    const load=performance.eventLoopUtilization(baseline).utilization;
    baseline=performance.eventLoopUtilization();checkAt=performance.now();
@@ -48,7 +87,10 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    hot=load>=.90||rss/(rss+remaining)>=.90;
   }
   if(time-last<40)return;
-  const active=Array.from(slots.values(),s=>s.pose);
+  if(!rooms.get('city').size&&!rooms.get('campus').size){last=time;return;}
+  snapshots.clear();
+  const active=[];
+  for(const s of slots.values())if(s.pose.zone!=='bus')active.push(s.pose);
   // Bound catch-up after the server has been idle.
   let elapsed=Math.min(.8,(time-last)/1000);
   while(elapsed>0){const dt=Math.min(.05,elapsed);traffic.step(dt,active);elapsed-=dt;}
@@ -56,16 +98,41 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
  }
  function driver(id){
   if(!Number.isSafeInteger(id))return null;
-  for(const s of slots.values())if(s.id===id&&s.pose?.car&&!s.ride)return s;
-  return null;
+  const s=rooms.get('campus').get(id);
+  return s?.pose?.car&&!s.ride?s:null;
  }
- function broadcast(){
-  return Array.from(slots.values(),s=>{
-   const d=driver(s.ride);
-   if(!d){s.ride=null;delete s.pose.riding;}
-   else s.pose={...d.pose,car:false,riding:d.id};
-   return {...s.pose,id:s.id,name:s.name,riding:s.ride,at:((d||s).time-epoch)/1000};
-  });
+ // Acknowledged deltas. Lost responses force a complete room refresh.
+ function viewFor(slot,data,time){
+  const zone=slot.pose.zone,room=rooms.get(zone);
+  const full=!data.delta||!slot.seq||data.ack!==slot.seq||zone!==slot.lastZone;
+  if(full)slot.sent=new Map();
+  const players=[],removed=[];
+  if(zone!=='bus')for(const s of room.values()){
+   if(data.delta&&s===slot)continue;
+   const d=s.ride&&driver(s.ride);
+   const src=d||s;
+   const p=src.pose,old=slot.sent.get(s.id);
+   if(old&&old.uid===s.uid&&old.revision===src.revision&&old.source===src.uid)continue;
+   if(old&&old.uid===s.uid&&old.source===src.uid&&time-old.time<330&&
+      (slot.pose.x-p.x)**2+(slot.pose.z-p.z)**2>125**2)continue;
+   players.push({...p,car:!d&&p.car,id:s.id,uid:s.uid,name:s.name,riding:d?.id??null,at:(src.time-epoch)/1000});
+   slot.sent.set(s.id,{uid:s.uid,revision:src.revision,source:src.uid,time});
+  }
+  for(const id of slot.sent.keys())if(!room.has(id)){removed.push(id);slot.sent.delete(id);}
+  const out={players,removed,full,seq:slot.seq=(slot.seq||0)+1};
+  if(full||slot.rosterVersion!==rosterVersion){
+   out.roster=Array.from(slots.values(),s=>({id:s.id,name:s.name}));
+   slot.rosterVersion=rosterVersion;
+  }
+  if(zone!=='bus'&&(full||slot.trafficAt!==last)){
+   if(!snapshots.has(zone))snapshots.set(zone,traffic.snapshot(zone));
+   out.traffic=snapshots.get(zone);slot.trafficAt=last;
+  }
+  if(zone==='campus'&&(full||slot.hits!==hitVersion)){
+   out.hits=[...hits.values()];slot.hits=hitVersion;
+  }
+  slot.lastZone=zone;
+  return out;
  }
  function postHits(data,slot,time){
   if(!slot.pose.car||slot.ride||!Array.isArray(data.hits))return;
@@ -75,7 +142,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
       ![h.x,h.z,h.dx,h.dz].every(Number.isFinite))continue;
    const r=Math.hypot(h.dx,h.dz);
    if(r<1.98||r>3.01||Math.hypot(h.x-slot.pose.x,h.z-slot.pose.z)>12)continue;
-   hits.set(h.id,{id:h.id,x:h.x,z:h.z,dx:h.dx,dz:h.dz,at:t});
+   hitVersion++;hits.set(h.id,{id:h.id,x:h.x,z:h.z,dx:h.dx,dz:h.dz,at:t});
   }
  }
  return http.createServer(async(req,res)=>{
@@ -101,29 +168,34 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
     if(!data||typeof data!=='object')return reply(400);
    }catch{return reply(400);}
    const time=now();advance(time);
-   for(const user of slots.values())if(user.ride&&!driver(user.ride))user.ride=null;
    let token=data.token;
    if(url==='/api/leave'){
-    slots.delete(token);broadcast();return reply(200);
+    drop(token);return reply(200);
    }
-   const pose=state(data.pose);
-   if(!pose)return reply(400);
    let slot=slots.get(token);
+   if(token&&!slot)return reply(401);
+   const pose=data.delta&&data.pose===undefined&&slot?slot.pose:state(data.pose);
+   if(!pose)return reply(400);
    if(!slot){
-    if(token)return reply(401);
     if((limit!==null&&slots.size>=limit)||hot)return reply(409,{limit,busy:hot});
     token=randomUUID();
     const used=new Set(Array.from(slots.values(),s=>s.id));
     let id=1;while(used.has(id))id++;
     const name=cleanText(data.name,20);
     if(data.name!==undefined&&!name)return reply(400);
-    slot={id,name:name||'Oyuncu '+id,ride:null};
+    slot={id,uid:++memberSequence,name:name||'Oyuncu '+id,ride:null,revision:0};rosterVersion++;
     slots.set(token,slot);
+   }
+   if(slot.pose?.zone!==pose.zone){
+    if(slot.pose)rooms.get(slot.pose.zone).delete(slot.id);
+    rooms.get(pose.zone).set(slot.id,slot);
+    slot.ride=null;
    }
    let denied=false;
    const d=driver(data.ride);
    if(!pose.car&&pose.zone==='campus'&&d&&d!==slot){
-    const seats=Array.from(slots.values()).filter(p=>p.ride===d.id).length;
+    let seats=0;
+    if(slot.ride!==d.id)for(const p of rooms.get('campus').values())if(p.ride===d.id)seats++;
     if(slot.ride===d.id||(!slot.ride&&seats<3&&Math.abs(d.pose.speed)<1.5&&
         Math.hypot(pose.x-d.pose.x,pose.z-d.pose.z)<5))slot.ride=d.id;
     else denied=true;
@@ -131,7 +203,12 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
     denied=!!data.ride;
     slot.ride=null;
    }
-   slot.pose=pose;slot.time=time;
+   const old=slot.pose;
+   if(!old||old.riding!==slot.ride||old.zone!==pose.zone||old.floor!==pose.floor||
+      old.car!==pose.car||old.x!==pose.x||old.z!==pose.z||old.y!==pose.y||
+      old.angle!==pose.angle||old.speed!==pose.speed)slot.revision++;
+   pose.riding=slot.ride;slot.pose=pose;slot.time=time;
+   if(old?.car&&!pose.car)for(const other of rooms.get('campus').values())if(other.ride===slot.id)other.ride=null;
    postHits(data,slot,time);
    let chatAck=null;
    if(data.chat&&Number.isSafeInteger(data.chat.seq)&&data.chat.seq>0){
@@ -139,17 +216,16 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
     const message=cleanText(data.chat.text,200);
     if(seq<=(slot.chatSeq||0)||!message)chatAck=seq;
     else if(time-(slot.chatTime??-Infinity)>=650){
-     chat.push({id:++chatSequence,name:slot.name,text:message});
+     chat.push({id:++chatSequence,name:slot.name,text:message,uid:slot.uid,sender:slot.id,zone:pose.zone,at:(time-epoch)/1000});
      if(chat.length>50)chat.shift();
      slot.chatTime=time;
      slot.chatSeq=chatAck=seq;
     }
    }
-   const players=broadcast();
-   return reply(200,{token,id:slot.id,limit,players,denied,ride:slot.ride,
-    clock:(time-epoch)/1000,traffic:traffic.snapshot(pose.zone),chatAck,
-    chat:chat.filter(entry=>entry.id>(Number.isSafeInteger(data.chatSince)?data.chatSince:0)),
-    hits:pose.zone==='campus'?[...hits.values()]:[]});
+   const since=Number.isSafeInteger(data.chatSince)?data.chatSince:0;
+   return reply(200,{token:data.delta&&data.token?undefined:token,id:slot.id,uid:slot.uid,limit,
+    ...viewFor(slot,data,time),...cinemaSync(slot,data,time),denied,ride:slot.ride,clock:(time-epoch)/1000,chatAck,
+    chat:since>=chatSequence?[]:chat.filter(entry=>entry.id>since)});
   }
   if(!['GET','HEAD'].includes(req.method))return reply(405);
   if(url==='/health'){advance(now());return reply(200,{ok:true,players:slots.size,limit,busy:hot});}
@@ -158,6 +234,9 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
   const p=path.join(__dirname,file);
   fs.stat(p,(err,stat)=>{
    if(err)return reply(404);
+   const etag='W/"'+stat.size+'-'+stat.mtimeMs+'"';
+   res.setHeader('ETag',etag);
+   if(req.headers['if-none-match']===etag){res.writeHead(304);return res.end();}
    res.writeHead(200,{'Content-Type':mime[file.split('.').pop()],'Content-Length':stat.size});
    if(req.method==='HEAD')return res.end();
    fs.createReadStream(p).on('error',()=>res.destroy()).pipe(res);

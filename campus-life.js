@@ -366,7 +366,9 @@ class CampusDrive {
   return true;
  }
  step(dt){
-  const pedal=clamp(down('KeyW','ArrowUp')-down('KeyS','ArrowDown')+joystick.y,-1,1);
+  const throttle=clamp(down('KeyW','ArrowUp')-down('KeyS','ArrowDown')+joystick.y,-1,1);
+  // The accelerator also works while the joystick is used just for steering.
+  const pedal=touchBoost&&throttle>=-.15?1:throttle;
   const turn=clamp(down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+joystick.x,-1,1);
   const braking=keys.has('Space')||running;
   const oldSpeed=this.speed;

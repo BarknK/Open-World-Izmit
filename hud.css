@@ -1,0 +1,221 @@
+/* Common HUD tokens. Dialogs and touch hit areas stay legible independently. */
+body{--chat-bg:rgb(8 29 40 / 50%);--ui:1;--alpha:1;--edge:max(14px,env(safe-area-inset-left));--right:max(14px,env(safe-area-inset-right));--top:max(12px,env(safe-area-inset-top));--base:max(14px,env(safe-area-inset-bottom))}
+#view{cursor:crosshair}
+body.fit-screen,#view{position:fixed;inset:0;width:100%;height:100dvh}
+.fit-screen #view{height:var(--visible-h,100dvh)}
+#preferences label{display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid #ffffff1a;font-size:14px}
+#preferences :is(input,select){accent-color:#ffcf76;margin-left:auto}
+#preferences input[type=range]{width:36%;min-width:64px}
+#preferences input[type=checkbox]{width:20px;height:20px}
+#preferences output{min-width:40px;color:#ffda8f;text-align:right}
+#preferences select,#settingsFull,#retryLoad{background:#22505a;color:white;border:none;border-radius:10px;padding:8px 14px}
+#settingsFull{margin-top:8px;width:100%}
+#loading{position:fixed;inset:0;display:grid;place-content:center;gap:18px;background:#102e39;z-index:100;color:#ffda8f}
+#retryLoad{width:auto}
+#fps{position:fixed;top:var(--top);left:50%;translate:-50%;padding:4px 7px;background:#102e39d9;color:#dcffca;border-radius:6px;font:600 12px monospace}
+body :is(header,nav,footer,#playerRoster,#map,#campusPreview,#ride,#drive,#speed,#volumeControl,#levels,#action,#stick,#run,#boost,#drivingGuide,#worldChat,#fps){opacity:var(--alpha);scale:var(--ui)}
+body :is(header,#playerRoster){transform-origin:top left}
+body>:is(nav,#campusPreview,#volumeControl,#drive,#ride){transform-origin:top right}
+body>:is(#map,#boost,#run){transform-origin:bottom right}
+body :is(#stick,#worldChat){transform-origin:bottom left}
+body>:is(footer,#speed,#action,#drivingGuide){transform-origin:left bottom}
+#worldChat{position:fixed;left:var(--edge);bottom:var(--base);width:min(346px,36vw);border-radius:13px;background:var(--chat-bg);z-index:3;overflow:hidden}
+#worldChatLog{line-height:1.48;font-size:14px;max-height:min(17.76em,42dvh);overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;touch-action:pan-y;user-select:text;text-shadow:0 1px 3px #05212a;scrollbar-width:thin}
+#worldChatLog:not(:empty){margin:9px 0 3px;padding:0 12px}
+#worldChatLog p{margin:0}
+#worldChatLog strong{color:#ffda8f;margin-right:4px}
+#worldChatToggle{padding:7px 12px;width:auto;height:34px;background:transparent;font-size:13px;gap:8px;border-radius:10px}
+#worldChatToggle svg{width:18px}
+#worldChat:has(#worldChatLog:empty):not(:has(#worldChatForm:not([hidden]))){width:max-content}
+#worldChatForm{padding:6px;gap:5px;flex-wrap:nowrap}
+#worldChatForm input{padding:8px;background:#09212ed6}
+#worldChatForm button{width:auto;height:38px;padding:0 10px;border-radius:8px;background:#ffda8f;color:#14333c;font-weight:bold}
+#worldChatForm #worldChatClose{background:#112c37;color:white;font-size:18px}
+#worldChatStatus:not(:empty){padding:0 10px 8px;font-size:12px}
+body.typing #worldChat{opacity:1}
+#bubbles{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.bubbleStack{position:absolute;display:flex;flex-direction:column;align-items:center;gap:4px;width:min(250px,55vw);font-size:14px;line-height:1.3;color:#152d32}
+.bubbleStack span{display:block;padding:7px 12px;border-radius:15px;box-shadow:0 2px 8px #001a2333;background:#fffffff2;max-width:100%;overflow-wrap:anywhere;text-align:center}
+.bubbleStack:after{content:"";position:absolute;top:100%;border:7px solid transparent;border-top-color:#fffffff2}
+body:not(.touch-ui) #soundLevel{display:none}
+#leftHud{display:contents}
+#rosterToggle{display:none}
+#playerRoster{background:var(--chat-bg);text-shadow:0 1px 3px #05212a}
+#playerRoster,#playerNames,#worldChatLog{scrollbar-color:#c8e6e788 transparent;scrollbar-width:thin}
+body.typing.touch-ui #fps{visibility:hidden}
+body.touch-ui :is(#drive,#campusPreview,#ride,#run,#boost,nav){scale:max(.95,var(--ui))}
+body.touch-ui:not(.typing) #worldChatLog{overflow:hidden}
+body.touch-ui #worldChatToggle{width:100%;justify-content:flex-end}
+body.touch-ui #worldChat:has(#worldChatLog:empty) #worldChatToggle{position:static;width:43px;height:35px;justify-content:center}
+body.touch-ui #worldChat:has(#worldChatLog:empty):not(:has(#worldChatForm:not([hidden]))){min-width:43px}
+/* Keep the boarding action near the top, with an extended touch target. */
+body #action.bus-stop{top:var(--top);bottom:auto;min-height:0;height:25px;padding:0 11px;font-size:12px;border-radius:9px;transform-origin:left top}
+body #action.bus-stop::after{content:"";position:absolute;inset:-9px -6px}
+body:has(#action.bus-stop:not([hidden])):not(.touch-ui) #fps{top:calc(var(--top) + 36px)}
+body #places #go33{width:max-content;min-height:0;height:28px;gap:6px;font-size:12px;margin:0 0 8px;padding:0 9px}
+#places #go33 kbd{padding:1px 3px;font-size:11px}
+@media(max-width:760px){
+ body.touch-ui #action.bus-stop{left:var(--edge);top:var(--top);transform:none;width:66px;height:23px;font-size:11px}
+ .touch-ui:has(#action.bus-stop:not([hidden])) header{top:calc(var(--top) + 34px)}
+ .touch-ui:not(.typing):has(#action.bus-stop:not([hidden])) #leftHud{top:calc(var(--top) + 34px + var(--pad))}
+}
+@media(min-width:421px) and (max-width:620px){
+ body.touch-ui header,body.touch-ui.kou header{max-width:calc(100vw - var(--edge) - var(--right) - 225px)}
+ body.touch-ui nav{scale:clamp(.95,var(--ui),1)}
+}
+/* Desktop */
+body:not(.touch-ui) #map{top:auto;bottom:calc(var(--base) + 14px);left:auto;right:var(--right)}
+body:not(.touch-ui) :is(#stick,#run,#boost,#touchCamera){display:none}
+body:not(.touch-ui) #playerRoster{top:calc(24px + 78px * var(--ui));max-height:min(20vh,140px)}
+body:not(.touch-ui) #volumeControl{top:calc(24px + 54px * var(--ui))}
+body:not(.touch-ui) #campusPreview{top:calc(24px + 98px * var(--ui))}
+body.kou:not(.touch-ui) #drive,body.riding:not(.touch-ui) #ride{top:calc(24px + 146px * var(--ui))}
+body.kou:not(.touch-ui):not(.riding) #ride{top:calc(24px + 194px * var(--ui))}
+body:not(.touch-ui) footer{left:57%;font-size:12px;gap:12px}
+@media(max-width:1240px){body:not(.touch-ui) footer,body.driving #drivingGuide{display:none}}
+@media(max-height:575px){body:not(.touch-ui) #playerRoster{max-height:13vh}}
+@media(max-width:740px){body:not(.touch-ui) #worldChat{width:min(320px,52vw)}}
+/* Touch layout. The visible 30px icons have a larger, invisible tap target. */
+.touch-ui{--edge:max(9px,env(safe-area-inset-left));--right:max(9px,env(safe-area-inset-right));--top:max(7px,env(safe-area-inset-top));--base:max(10px,env(safe-area-inset-bottom));--stick:clamp(78px,22vmin,104px);--pad:calc(44px * max(1,var(--ui)))}
+.touch-ui :is(#map,footer,#drivingGuide,#volumeControl){display:none!important}
+.touch-ui .glass{backdrop-filter:none}
+.touch-ui header{left:var(--edge);top:var(--top);padding:7px 10px;min-height:35px;max-width:min(40vw,255px);border-radius:12px}
+.touch-ui header span,.touch-ui header small{display:none}
+.touch-ui header h1,.touch-ui.kou #location{font-size:12px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.touch-ui nav{top:var(--top);right:var(--right);gap:12px;padding:4px}
+.touch-ui nav button{width:30px;height:30px;position:relative}
+.touch-ui nav svg{width:17px;height:17px}
+.touch-ui nav button::after,.touch-ui :is(#drive,#campusPreview,#ride,#touchCamera,#run,#boost)::after{content:"";position:absolute;inset:-6px}
+.touch-ui:not(.typing) #leftHud{
+ display:flex;position:fixed;z-index:3;left:var(--edge);top:calc(var(--top) + var(--pad));flex-direction:column;
+ align-items:flex-start;gap:6px;scale:var(--ui);transform-origin:top left;pointer-events:none
+}
+.touch-ui:not(.typing) #leftHud :is(#playerRoster,#worldChat){
+ position:static;pointer-events:auto;scale:1;max-height:none
+}
+.touch-ui #playerRoster{padding:0;width:max-content;max-width:42vw;overflow:hidden;border-radius:10px}
+.touch-ui #rosterToggle{display:flex;gap:6px;width:100%;min-height:36px;padding:0 9px;height:auto;border-radius:10px;font:600 11px "Segoe UI",sans-serif;background:transparent;white-space:nowrap;touch-action:manipulation}
+#rosterToggle i{width:6px;height:6px;border-radius:50%;background:#8ff5cb}
+#rosterToggle svg{width:14px;height:14px;margin-left:auto;transition:rotate .2s}
+#rosterToggle[aria-expanded=true] svg{rotate:180deg}
+.touch-ui #playerNames{max-height:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;visibility:hidden;transition:max-height .22s ease,visibility 0s .22s}
+.touch-ui #rosterToggle[aria-expanded=true]+#playerNames{max-height:clamp(52px,16dvh,132px);visibility:visible;transition-delay:0s}
+.touch-ui #playerNames li{padding:3px 9px;max-width:100%;border-top:1px solid #ffffff1a}
+.touch-ui #playerNames li:last-child{padding-bottom:7px}
+@media(prefers-reduced-motion:reduce){.touch-ui #playerNames,#rosterToggle svg{transition:none}}
+.touch-ui #playerNames{font-size:11px}
+.touch-ui #fps{top:auto;bottom:var(--base)}
+.touch-ui.driving #fps{bottom:calc(var(--base) + 56px)}
+.touch-ui #campusPreview,.touch-ui.kou:not(.travelling) #drive,.touch-ui #ride,.touch-ui #levels{right:var(--right);width:auto;min-width:0;max-width:39vw;min-height:31px;height:auto;padding:6px 9px;font-size:11px;border-radius:10px}
+.touch-ui #campusPreview,.touch-ui #levels{top:calc(var(--top) + var(--pad));left:auto;transform:none}
+.touch-ui.kou:not(.travelling) #drive,.touch-ui.riding #ride{top:calc(var(--top) + var(--pad) * 2)}
+.touch-ui:not(.riding) #ride{top:calc(var(--top) + var(--pad) * 3)}
+#stickZone{display:none}
+.touch-ui:not(.typing,.travelling,.riding) #stickZone{
+ display:block;position:fixed;left:0;bottom:0;width:46%;height:56dvh;touch-action:none
+}
+.touch-ui #stick{display:none;pointer-events:none}
+.touch-ui #stick[data-active]{display:grid;place-items:center;translate:-50% -50%;transform-origin:center;bottom:auto;width:var(--stick);height:var(--stick);border-radius:50%;background:#16323e8c;border:2px solid #fff8}
+.touch-ui #stick i{width:42%;height:42%;border-radius:50%;background:#fffddf}
+.touch-ui{
+ --thumb-x:calc(var(--right) + clamp(16px,6vw,80px));
+ --thumb-y:calc(var(--base) + clamp(56px,23dvh,195px));
+}
+.touch-ui nav #touchCamera{display:flex}
+.touch-ui:is(.driving,.riding,.travelling) nav #touchCamera{display:none}
+.touch-ui :is(#run,#boost){
+ display:flex;position:fixed;right:var(--thumb-x);bottom:var(--thumb-y);box-shadow:none;
+ width:46px;height:46px;font-size:12px;font-weight:600;text-shadow:0 1px 3px #05212a;
+ background:var(--chat-bg);color:white
+}
+.touch-ui #boost{display:none}
+.touch-ui #run[data-held]{background:#14333cbf;color:#ffda8f}
+/* Grooved pedals share the same pointer capture as the walking controls. */
+.touch-ui.driving :is(#boost,#run){
+ display:flex;flex-direction:column;justify-content:flex-end;gap:5px;padding:6px;
+ border:2px solid #e6efebba;border-radius:10px;
+ background:linear-gradient(135deg,#264652e8,#0a212cee);
+ box-shadow:0 4px 0 #061a22c4,0 7px 10px #0b22374a,inset 0 1px 1px #fff4;
+ font:bold 10px Arial,sans-serif;letter-spacing:.65px;text-transform:uppercase;
+ transition:translate 80ms,box-shadow 80ms
+}
+.touch-ui.driving #boost{width:43px;height:76px;rotate:5deg;right:calc(var(--thumb-x) - 7px)}
+.touch-ui.driving #run{width:62px;height:50px;right:calc(var(--thumb-x) + var(--pad) + 12px)}
+.touch-ui.driving :is(#boost,#run)::before{
+ content:"";width:100%;flex:1;border-radius:4px;
+ background:repeating-linear-gradient(90deg,#aec2c7 0 3px,#0b202b 3px 7px);
+ box-shadow:inset 0 2px 3px #03151da8
+}
+.touch-ui.driving #run::before{background:repeating-linear-gradient(0deg,#aec2c7 0 3px,#0b202b 3px 7px)}
+.touch-ui.driving :is(#boost,#run)[data-held]{translate:0 4px;color:#fff;border-color:#ffdb95;box-shadow:inset 0 2px 7px #0006}
+.touch-ui.driving #boost[data-held]{background:#146953}
+.touch-ui.driving #run[data-held]{background:#973f36}
+.touch-ui #action{bottom:calc(var(--base) + 42px);max-width:42vw;font-size:12px;min-height:34px;padding:6px 8px}
+.touch-ui.driving #speed{bottom:calc(var(--base) + 16px);padding:6px 9px;font-size:14px}
+.touch-ui #worldChat{width:min(164px,43vw);border-radius:9px}
+.touch-ui:not(.typing) #leftHud #worldChat{position:relative;left:auto;bottom:auto;min-height:35px}
+.touch-ui #worldChatToggle{position:absolute;inset:0;height:100%;padding:0 5px}
+.touch-ui #worldChatToggle svg{width:15px;flex:none}
+.touch-ui #worldChatToggle span{display:none}
+.touch-ui #worldChatLog{font-size:10.5px;line-height:1.2;max-height:4.8em}
+.touch-ui #worldChatLog:not(:empty){padding:0 6px;margin:5px 0}
+.touch-ui:not(.typing) #worldChatLog:not(:empty){padding-right:23px}
+.touch-ui #worldChatLog strong{margin-right:1px}
+.touch-ui.typing #worldChat{bottom:calc(var(--keyboard,0px) + var(--base));width:min(326px,100vw - var(--edge) - var(--right));scale:1}
+.touch-ui.typing #worldChatLog{max-height:min(27dvh,calc(var(--visible-h) - 74px),135px);font-size:12px;line-height:1.25}
+.touch-ui #worldChatForm{padding:3px;gap:3px}
+.touch-ui #worldChatForm input{padding:5px 7px}
+.touch-ui #worldChatForm button{height:36px;padding:0 8px;font-size:12px}
+.touch-ui.typing :is(#run,#boost,#stick,#action,#speed,#drive,#ride,#campusPreview,#playerRoster,nav,header){display:none!important}
+.touch-ui #campusNotice{right:var(--right);bottom:var(--base);max-width:25vw;font-size:9px}
+.touch-ui dialog{max-height:calc(100dvh - var(--top) - var(--base));overflow:auto}
+.touch-ui #places #atlas{width:auto;max-width:100%;max-height:42dvh;margin:auto}
+.touch-ui #places button{height:auto;min-height:40px}
+.touch-ui #kouList{height:clamp(76px,20dvh,230px)}
+.touch-ui .bubbleStack{font-size:12px}
+@media(max-height:480px){
+ .touch-ui:not(.typing) #worldChatLog{max-height:3.6em}
+ .touch-ui{--thumb-y:calc(var(--base) + 16dvh)}
+ .touch-ui #journeyPanel{bottom:var(--base)!important}
+ .touch-ui .kouGrid{display:grid;grid-template-columns:1fr 1fr}
+ .touch-ui #kouAtlas{max-height:54dvh;width:auto;max-width:100%;margin:auto}
+ .touch-ui #campusNotice{display:none}
+}
+@media(max-width:420px){
+ body.touch-ui nav{gap:10px;scale:clamp(.95,var(--ui),1)}
+ .touch-ui header,body.kou.touch-ui header{max-width:calc(100vw - var(--edge) - var(--right) - 205px);scale:min(1,var(--ui))}
+}
+
+/* The projection is anchored at pixel (0,0), never scaled with the HUD. */
+#screenProjection{position:fixed;left:0;top:0;width:1280px;height:720px;transform-origin:0 0}
+body.watching-tv #screenProjection{z-index:1}
+#screenProjection iframe{display:block;border:0;width:100%;height:100%}
+#cinemaControls{position:fixed;z-index:6;display:flex;align-items:center;justify-content:center;gap:6px;left:50%;bottom:var(--base);translate:-50% 0}
+#cinemaControls button{width:max-content;height:38px;border-radius:12px;font:600 13px "Segoe UI",sans-serif;background:#102e39e8;color:white;padding:0 13px;gap:7px}
+#cinemaControls svg{width:19px}
+#cinemaControls #cinemaMenu{color:#ffdc91}
+#cinemaControls #cinemaAudio{background:#ffda8f;color:#17313a}
+body:has(#cinemaControls:not([hidden])) :is(footer,#drivingGuide){display:none}
+body.driving:not(.watching-tv) #cinemaControls{bottom:calc(var(--base) + 74px)}
+body.watching-tv>:not(#view,#screenProjection,#cinemaControls,#netMessage,dialog,script,audio){display:none!important}
+body.watching-tv #view{cursor:default}
+#cinemaDialog{width:min(412px,94vw)}
+#nowShowing{background:#08212c80;padding:10px 12px;border-radius:9px;color:#ffda8f;overflow-wrap:anywhere}
+#cinemaForm label{display:flex;align-items:center;gap:6px;font-size:14px}
+#cinemaURL{margin:7px 0;width:100%;padding:11px;font:16px sans-serif;border-radius:9px;border:1px solid #ffffff40;background:#061f29;color:white;user-select:text}
+#cinemaLive{accent-color:#ffda8f}
+#cinemaStart{width:100%;background:#ffda8f;font-weight:700;color:#12313c;margin-top:10px}
+#cinemaActions{display:flex;gap:8px;margin-top:8px}
+#cinemaActions button{flex:1}
+#cinemaError{font-size:14px;color:#ffbfa9}
+.cinemaNote{font-size:13px;line-height:1.45;color:#cee1e0;margin-bottom:0}
+.touch-ui #cinemaControls{gap:4px;bottom:max(6px,env(safe-area-inset-bottom))}
+.touch-ui #cinemaControls button{height:34px;padding:0 9px;font-size:11px;gap:4px}
+.touch-ui #cinemaControls svg{width:15px}
+.touch-ui:not(.watching-tv) #cinemaControls #cinemaMenu{background:var(--chat-bg)}
+.touch-ui:has(#cinemaControls:not([hidden])) #fps{display:none}
+@media(max-width:520px){
+ .touch-ui:not(.watching-tv) #cinemaControls #cinemaAudio{display:none}
+ .touch-ui #cinemaDialog{padding:14px}
+}
+

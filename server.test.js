@@ -33,7 +33,7 @@ test('Selected names and chat are shared once between connected players',async t
  const chat={seq:1,text:'  Merhaba!  '};
  const sent=await sync({token:alice.token,name:'Deniz',chat});
  assert.equal(sent.chatAck,1);
- assert.deepEqual(sent.chat,[{id:1,name:'Çağla',text:'Merhaba!'}]);
+ assert.deepEqual(sent.chat,[{id:1,name:'Çağla',text:'Merhaba!',zone:'city',uid:alice.uid,sender:alice.id,at:sent.clock}]);
  assert.deepEqual((await sync({token:bob.token})).chat,sent.chat);
  assert.deepEqual((await sync({token:alice.token,chat})).chat,sent.chat);
  assert.deepEqual((await sync({token:bob.token,chatSince:1})).chat,[]);
@@ -106,4 +106,74 @@ test('Capacity reserve, state sharing, rides, timeout and static allowlist',asyn
  assert.equal((await (await send(null)).json()).id,a.id);
  time+=16000;
  assert.equal((await (await send(null)).json()).players.length,1);
+});
+test('Region changes isolate motion and traffic, preserve chat and send removals',async t=>{
+ let time=100;
+ const server=createServer(()=>time,100);
+ server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
+ const base='http://127.0.0.1:'+server.address().port;
+ const city={zone:'city',x:0,y:0,z:0,angle:0,floor:-1,car:false};
+ const campus={...city,zone:'campus'};
+ async function send(data,path='/api/sync'){
+  const response=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({delta:true,...data})});
+  assert.equal(response.status,200);
+  return response.json();
+ }
+ const a=await send({pose:city,name:'Ada'});
+ const b=await send({pose:campus,name:'Bora',chat:{text:'Selam',seq:1}});
+ assert.equal(b.players.length,0);assert.equal(b.roster.length,2);
+ assert(b.traffic.ring&&!b.traffic.city);
+ time+=100;
+ const fromCity=await send({token:a.token,ack:a.seq});
+ assert.equal(fromCity.players.length,0);assert.equal(fromCity.chat[0].zone,'campus');
+ assert.equal(fromCity.chat[0].text,'Selam');
+ assert(!fromCity.traffic.ring&&fromCity.traffic.city);
+ const joined=await send({token:a.token,ack:fromCity.seq,pose:campus});
+ assert(joined.full);assert.equal(joined.players[0].id,b.id);
+ const seen=await send({token:b.token,ack:b.seq});
+ assert.equal(seen.players[0].id,a.id);
+ const unchanged=await send({token:b.token,ack:seen.seq});
+ assert(!unchanged.players.length&&!unchanged.roster&&!unchanged.traffic);
+ const lost=await send({token:b.token,ack:seen.seq});
+ assert(lost.full&&lost.players.length===1);
+ await send({token:a.token,pose:{...city,zone:'bus'}});
+ const gone=await send({token:b.token,ack:lost.seq});
+ assert.deepEqual(gone.removed,[a.id]);
+ const back=await send({token:a.token,pose:{...campus,x:300}});
+ const far=await send({token:b.token,ack:gone.seq});
+ assert.equal(far.players[0].x,300);
+ time+=80;
+ await send({token:a.token,pose:{...campus,x:310},ack:back.seq});
+ const throttled=await send({token:b.token,ack:far.seq});
+ assert.equal(throttled.players.length,0);
+ time+=400;
+ const updated=await send({token:b.token,ack:throttled.seq});
+ assert.equal(updated.players[0].x,310);
+ await send({token:a.token},'/api/leave');
+ const removed=await send({token:b.token,ack:updated.seq});
+ assert.deepEqual(removed.removed,[a.id]);assert.equal(removed.roster.length,1);
+ for(const file of ['hud.css','hud.js','regions.js','city.js','umuttepe-dem.js','campus-life.js']){
+  const res=await fetch(base+'/'+file,{method:'HEAD'});
+  assert.equal(res.status,200,file);
+  const cached=await fetch(base+'/'+file,{method:'HEAD',headers:{'If-None-Match':res.headers.get('etag')}});
+  assert.equal(cached.status,304,file);
+ }
+});
+
+test('Text limit, session reuse, duplicate and spam protection',async t=>{
+ let time=100;
+ const server=createServer(()=>time,20);
+ server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
+ const url='http://127.0.0.1:'+server.address().port+'/api/sync';
+ const send=async(token,seq)=>await(await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({token,pose:{zone:'city',x:0,y:0,z:0,angle:0,car:false,floor:-1},chat:{text:'a\n'+'ş'.repeat(250),seq}})})).json();
+ const a=await send(null,1);
+ assert.equal(a.chat[0].text.length,200);assert(!a.chat[0].text.includes('\n'));
+ assert.equal((await send(a.token,2)).chat.length,1);
+ time+=700;
+ assert.equal((await send(a.token,2)).chat.length,2);
+ assert.equal((await send(a.token,2)).chat.length,2);
+ time+=16000;
+ const next=await send(null,1);
+ assert.equal(next.id,a.id);assert.notEqual(next.uid,a.uid);
 });

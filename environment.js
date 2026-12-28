@@ -1,6 +1,6 @@
 'use strict';
 const EnvironmentWP08=(()=>{
- const items={city:[{x:-3.86,z:-5,type:'bench',name:'Dinlenme bankı',body:'Yürüyüşe kısa bir ara ver.'},{x:-4.18,z:-32.7,type:'direction',name:'Yürüyüş Yolu yönleri',body:'Fevziye ve Alemdar yönleri · temsili oyun bilgisi.'},{x:5.85,z:-45,type:'schedule',name:'33 durak bilgisi',body:'33 UMUTTEPE · oyun içi bekleme süresi 18 saniye; gerçek sefer saati değildir.'},{x:-4.18,z:-72.7,type:'menu',name:'Temsili kafe menüsü',body:'Çay, kahve, simit ve tost · kurgusal menü.'}],campus:Umuttepe.furniture};
+ const items={city:[{x:-3.86,z:-5,type:'bench',name:'Dinlenme bankı',body:'Yürüyüşe kısa bir ara ver.'},{x:-4.18,z:-32.7,type:'direction',name:'Yürüyüş Yolu yönleri',body:'Fevziye ve Alemdar yönleri · temsili oyun bilgisi.'},{x:5.85,z:-45,type:'schedule',name:'33 durak bilgisi',body:'33 UMUTTEPE · oyun içi bekleme süresi 18 saniye; gerçek sefer saati değildir.'},{x:-4.18,z:-72.7,type:'menu',name:'Temsili kafe menüsü',body:'Çay, kahve, simit ve tost · kurgusal menü.'}],get campus(){return Umuttepe?.furniture||[]}};
  function nearest(area,p,r=2.8){return (items[area]||[]).map(o=>({o,d:Math.hypot(p.x-o.x,p.z-o.z)})).filter(a=>a.d<=r).sort((a,b)=>a.d-b.d)[0]?.o||null;}
  function create(T,scene,area,shops=[]){const root=new T.Group();scene.add(root);const cube=new T.BoxGeometry(), mats=new Map();const groups=new Map();
  function box(x,y,z,w,h,d,c){if(!groups.has(c))groups.set(c,[]);groups.get(c).push([x,y,z,w,h,d]);}

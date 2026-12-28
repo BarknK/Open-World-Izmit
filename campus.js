@@ -1,7 +1,7 @@
 'use strict';
 // Metric local azimuthal equidistant projection. East = +X, south = +Z.
 // Data attribution, elevation processing and selection rules in WP09.txt.
-const Umuttepe=(()=>{
+function createCampusMap(){
  // Convert geographic coordinates once, keeping avatar and building heights in game metres.
  const S=World.scale,point=([x,z])=>[S*x,S*z],rings=r=>r.map(row=>row.map(point));
  const bound=KOUMAP.bound.map(point),pois=KOUMAP.pois.map(([n,x,z,id])=>[n,x*S,z*S,id]);
@@ -292,6 +292,7 @@ const Umuttepe=(()=>{
     continue;
    }
    addCampusFacade({b,base,top,part,board,alt});
+   if(b.id===1056238452)Cinema.install(scene,b,top,part);
    if(b.door&&style.pattern!=='gate'){
     const [j,x,z,nx,nz]=b.door,ang=Math.atan2(nx,nz),y=alt(x,z);
     const a=b.r[0][j],e=b.r[0][(j+1)%b.r[0].length],width=Math.min(9,Math.hypot(a[0]-e[0],a[1]-e[1])*.96);
@@ -367,6 +368,7 @@ const Umuttepe=(()=>{
  function distance(b,p){return Math.hypot(p.x-b.go[0],p.z-b.go[1]);}
  function draw(c,p,yaw){
   if(performance.now()-prev<62)return;prev=performance.now();
+  if(!HUD.mobile()){
   c.save();c.fillStyle='#dae7dc';c.fillRect(0,0,320,320);c.translate(160,160);
   c.drawImage(cached(),(G.x-p.x)*1.48,(G.z-p.z)*1.48,width*1.48,depth*1.48);
   if(goal){
@@ -378,6 +380,7 @@ const Umuttepe=(()=>{
   for(const [s,x,z] of [['K',0,-140],['D',140,0],['G',0,140],['B',-140,0]]){dot(c,x,z,16,'#193f49');c.fillStyle='#fff';c.fillText(s,x,z);}
   Online.dots(c,p.x,p.z,1.48);
   c.restore();
+  }
   const nearby=destinations.reduce((a,b)=>distance(a,p)<distance(b,p)?a:b);
   const title=distance(nearby,p)<24?nearby.n:'Umuttepe';
   const val=Math.round(389+(alt(p.x,p.z)-389)/S);
@@ -427,8 +430,15 @@ const Umuttepe=(()=>{
   el('kouMark').onclick=()=>{goal=focus;dlg.close();};
   el('kouClear').onclick=()=>{goal=null;dlg.close();};
   el('kouGo').onclick=()=>{if(!allowed(...focus.go))return;goal=null;dlg.close();move(focus);};
-  el('kouClose').onclick=()=>dlg.close();dlg.addEventListener('close',reset);
+  el('kouClose').onclick=()=>dlg.close();dlg.onclose=reset;
   return ()=>{if(dlg.open){dlg.close();return;}reset();search.value='';focus=goal||stop;fill();dlg.showModal();};
  }
- return {scale:S,walls,point,spawn,hospital,buildings,roads,destinations,stop,last,furniture,create,draw,init,alt,allowed,carClear,clear:()=>{goal=null;prev=-1000;}};
-})();
+ function dispose(){
+  if(plan)plan.width=plan.height=1;
+  plan=null;index.clear();
+  document.getElementById('kouList').replaceChildren();
+  for(const key of ['kouAtlas','kouMark','kouClear','kouGo','kouClose','drive'])document.getElementById(key).onclick=null;
+  document.getElementById('kouSearch').oninput=null;
+ }
+ return {dispose,scale:S,walls,point,spawn,hospital,buildings,roads,destinations,stop,last,furniture,create,draw,init,alt,allowed,carClear,clear:()=>{goal=null;prev=-1000;}};
+}

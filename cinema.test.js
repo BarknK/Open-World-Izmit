@@ -1,0 +1,53 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {once}=require('node:events');
+const {createServer}=require('./server');
+const {parseLink}=require('./cinema');
+
+test('Only supported YouTube hosts and 11-character video IDs are accepted',()=>{
+ const video='aBc_123-Xyz';
+ for(const url of ['youtu.be/'+video+'?si=example','https://www.youtube.com/watch?v='+video+'&t=10',
+  'https://m.youtube.com/shorts/'+video,'https://youtube-nocookie.com/embed/'+video]){
+  assert.deepEqual(parseLink(url),{video,live:false});
+ }
+ assert.deepEqual(parseLink('https://youtube.com/live/'+video),{video,live:true});
+ for(const url of ['javascript:alert(1)','https://youtube.com.example.org/watch?v='+video,
+  'https://youtube.com@invalid.example/'+video,'https://youtu.be/bad','https://youtube.com/watch?v='+video+'%22']){
+  assert.equal(parseLink(url),null);
+ }
+});
+
+test('Cinema sync is regional, idempotent and temporary, with shared time for late joiners',async t=>{
+ let time=1000;
+ const server=createServer(()=>time,100);
+ server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
+ const url='http://127.0.0.1:'+server.address().port+'/api/sync';
+ const pose={zone:'campus',x:18,y:390,z:-20,angle:0,floor:-1,car:false};
+ async function sync(data){
+  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pose,...data})});
+  assert.equal(res.status,200);return res.json();
+ }
+ const cinema={video:'abcde123456',seq:1};
+ const city=await sync({pose:{...pose,zone:'city'},cinema});
+ assert.equal(city.show,undefined);
+ const far=await sync({pose:{...pose,x:500},cinema});
+ assert(far.cinemaAck.error);assert.equal(far.show,null);
+ const a=await sync({name:'A',cinema});
+ assert.equal(a.show.video,cinema.video);assert.equal(a.show.name,'A');
+ assert.equal(a.show.at,0);
+ time+=1000;
+ const again=await sync({token:a.token,cinema,cinemaVersion:a.cinemaVersion});
+ assert.equal(again.show,undefined);assert.deepEqual(again.cinemaAck,a.cinemaAck);
+ const b=await sync({cinema});
+ assert(b.cinemaAck.error);
+ assert.deepEqual(a.show,b.show);
+ time+=3000;
+ const late=await sync({});
+ assert.equal(late.clock-late.show.at,4);
+ assert.equal((await sync({token:city.token,pose:{...pose,zone:'city'}})).show,undefined);
+ assert((await sync({token:b.token,cinema:{video:'https://bad.example',seq:2}})).cinemaAck.error);
+ const stop=await sync({token:a.token,cinema:{video:'',seq:2}});
+ assert.equal(stop.show,null);
+ assert.equal((await sync({token:b.token,cinemaVersion:a.cinemaVersion})).show,null);
+});
