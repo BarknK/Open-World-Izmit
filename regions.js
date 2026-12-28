@@ -100,7 +100,6 @@ const Regions=(()=>{
   document.querySelector('header small').textContent=campusActive?'KOÜ · UMUTTEPE':'İZMİT · KOCAELİ';
   $('travel').setAttribute('aria-label',campusActive?'Kampüs haritası':'Şehir haritası');
   $('travel').setAttribute('aria-controls',campusActive?'campusPlan':'places');
-  $('campusNotice').hidden=!campusActive;
   lastMapDraw=-Infinity;
   HUD.configure();
   last=performance.now();

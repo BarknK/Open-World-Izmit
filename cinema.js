@@ -47,12 +47,21 @@ const Cinema=(()=>{
   c.fillStyle='#082d44';c.beginPath();c.moveTo(104,382);c.lineTo(104,410);c.lineTo(126,396);c.fill();
   c.fillStyle='#fff';c.font='34px Arial';c.fillText('Sinema menüsünden bir YouTube bağlantısı seç.',164,408,985);
  }
- function install(root,b,top,part){
+ function install(root,b,alt,part,obstacle){
   // Long southeast edge of the medical D block, facing platform 33.
   const [a,e]=b.r[0].slice(2,4),length=Math.hypot(a[0]-e[0],a[1]-e[1]);
   const nx=(e[1]-a[1])/length,nz=(a[0]-e[0])/length,angle=Math.atan2(nx,nz);
-  const width=length*.92,height=width*H/W,cy=top+height/2+1.7;
-  const x=(a[0]+e[0])/2,z=(a[1]+e[1])/2;
+  const width=26,height=width*H/W;
+  const setback=4;
+  const x=(a[0]+e[0])/2+nx*setback,z=(a[1]+e[1])/2+nz*setback;
+  const feet=[];
+  for(let i=-3;i<=3;i++){
+   const u=i*width/7;
+   feet.push({u,y:alt(x+nz*u-nx*1.65,z-nx*u-nz*1.65)});
+  }
+  const bottom=Math.max(...feet.map(foot=>foot.y))+1.45;
+  const cy=bottom+height/2;
+  obstacle(x-nx*.65,z-nz*.65,width+1.75,1.55,angle);
   function frame(u,y,d,w,h,depth,color){
    part(x+nz*u+nx*d,cy+y,z-nx*u+nz*d,w,h,depth,color,angle);
   }
@@ -62,9 +71,10 @@ const Cinema=(()=>{
    frame(0,sign*(height/2+.48),.18,width,.68,.58,0x273646);
    frame(0,sign*(height/2+.17),.49,width,.11,.08,0xf3bc59);
   }
-  for(let i=-3;i<=3;i++){
-   frame(i*width/7,-1,-1.65,.86,height+2,1.2,0x343f4c);
-   frame(i*width/7,-height/2-1.44,-1.65,2.3,.62,3.8,0x53606a);
+  for(const foot of feet){
+   const top=bottom+height-.4;
+   frame(foot.u,(foot.y+top)/2-cy,-1.65,.86,top-foot.y,1.2,0x343f4c);
+   frame(foot.u,foot.y+.18-cy,-1.65,2.3,.36,2.1,0x53606a);
   }
   const surface=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map:texture(W,H,poster),fog:false,transparent:true,blending:T.NoBlending}));
   surface.position.set(x+nx*.51,cy,z+nz*.51);
@@ -249,6 +259,15 @@ const Cinema=(()=>{
    if(p.getDuration()>0&&Math.abs(p.getCurrentTime()-position())>3&&position()<p.getDuration())p.seekTo(position(),true);
   }
  }
+ function adjustVolume(step){
+  if(!visible||!video?.ready)return false;
+  const player=video.player;
+  const volume=clamp(player.getVolume()+step,0,100);
+  player.setVolume(volume);
+  Online.message('Video sesi %'+volume);
+  nextCheck=0;
+  return true;
+ }
  function describe(){
   $('nowShowing').textContent=failReason||(ended?'Gösterim sona erdi.':show?
    (show.live?'Canlı yayın':'Yayında')+' · '+show.name:'Şu anda yayın yok.');
@@ -310,7 +329,7 @@ const Cinema=(()=>{
   };
   document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();});
  }
- return {init,install,near,request,receive,reset,open,exit,suspend,draw,beforeRender,parseLink,
+ return {init,install,near,adjustVolume,request,receive,reset,open,exit,suspend,draw,beforeRender,parseLink,
   watching:()=>focus,musicLevel:()=>duck?.08:1};
 })();
 if(typeof module!=='undefined')module.exports=Cinema;

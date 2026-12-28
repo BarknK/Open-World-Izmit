@@ -86,10 +86,9 @@ dialog .close{position:absolute;top:15px;right:16px;width:36px;height:36px;min-h
 @media(pointer:coarse),(max-width:830px){#volumeControl{right:12px;top:60px}}
 body:has(#levels:not([hidden])) #volumeControl{top:132px}
 #campusPreview{position:fixed;top:124px;right:24px;width:auto;height:39px;border-radius:13px;padding:0 15px;font:600 14px "Segoe UI",sans-serif;color:#ffdf98}
-#campusNotice{position:fixed;bottom:4px;right:6px;background:#102e39d9;color:#eee8d9;font-size:11px;border-radius:5px;padding:3px 7px}
 body.kou header{max-width:min(48vw,430px)}
 body.kou h1{font-size:17px}
-body:has(#levels:not([hidden])) #campusPreview,body.travelling :is(#campusPreview,#map,#run,#stick,footer,header,#campusNotice){display:none}
+body:has(#levels:not([hidden])) #campusPreview,body.travelling :is(#campusPreview,#map,#run,#stick,footer,header){display:none}
 #journeyPanel{border-radius:18px;width:min(430px,92vw)}
 #journeyExit{margin:12px auto 0;border-radius:12px;background:#ffda8f;color:#193840;width:170px;font-weight:bold}
 #journeyExit:disabled{opacity:.55}
@@ -107,10 +106,10 @@ body:has(#levels:not([hidden])) #campusPreview,body.travelling :is(#campusPrevie
 .kouRow button{flex:1}
 #kouGo{background:#ffda8f;color:#15363c;font-weight:bold}
 #kouClear{background:none;font-size:13px;text-decoration:underline}
-#campusPlan a,#campusNotice a{color:inherit}
-@media(pointer:coarse),(max-width:830px){#campusPreview{top:103px;right:12px;font-size:12px;height:35px}body.kou h1{font-size:14px}#campusNotice{font-size:9px}body.kou #map{top:134px}}
+#campusPlan a{color:inherit}
+@media(pointer:coarse),(max-width:830px){#campusPreview{top:103px;right:12px;font-size:12px;height:35px}body.kou h1{font-size:14px}body.kou #map{top:134px}}
 @media(max-width:670px){.kouGrid{display:block}#campusPlan{padding:14px}#kouList{height:15vh}#kouAtlas{max-height:31vh;width:auto;max-width:100%;margin:auto}#kouSearch{margin-top:7px}.legend{font-size:11px}}
-@media(max-height:450px){body.kou #map{top:85px}#campusNotice{display:none}}
+@media(max-height:450px){body.kou #map{top:85px}}
 #places #go33{background:#185859;color:#fff4d2;margin-top:9px;min-height:44px}
 #kouGo:disabled,#kouMark:disabled{opacity:.42}
 body.kou #location{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -169,7 +168,7 @@ body.driving footer{display:none}
 <section id="loading" role="status" hidden><b id="loadingText">Harita yükleniyor…</b><button id="retryLoad" hidden>Yenile</button></section>
 <div id="cinemaControls" hidden>
  <button id="cinemaMenu" title="Açık hava sineması (B)"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M10 8l5 3-5 3z"/></svg>Sinema</button>
- <button id="cinemaAudio" hidden>Sesi aç</button>
+ <button id="cinemaAudio" title="Video sesini aç / kapat (Y)" hidden>Sesi aç</button>
  <button id="cinemaExit" hidden>Geri dön</button>
 </div>
 <dialog id="cinemaDialog" aria-labelledby="cinemaTitle">
@@ -202,7 +201,10 @@ body.driving footer{display:none}
  <label>HUD opaklığı<input id="opacity" type="range" min="35" max="100" step="5"><output for="opacity" id="opacityOut"></output></label>
  <label>FPS göstergesi<input id="showFps" type="checkbox"></label>
  <label id="soundLevel">Müzik sesi<input type="range" id="mobileVolume" min="0" max="100"></label>
- <button id="settingsFull">Tam ekran</button>
+ <button id="settingsFull">Tam ekran (F)</button>
+ <details><summary>Klavye kısayolları</summary>
+  <p>B · Sinema menüsü<br>Esc · Sinema kamerasından çık<br>F · Tam ekran aç / kapat<br>P · Oyun müziğini aç / kapat<br>Y · Video sesini aç / kapat<br>− / + · Sesi azalt / artır</p>
+ </details>
 </dialog>
 <div id="netMessage" class="glass" role="status" hidden></div>
 <dialog id="joinGame" aria-labelledby="joinTitle">
@@ -242,7 +244,6 @@ body.driving footer{display:none}
 <button id="drive" title="W/S gaz ve geri vites, A/D direksiyon, Boşluk fren, Shift hızlan">V  ·  Araca bin</button>
 <output id="speed" class="glass">0 km/sa</output>
 <div id="drivingGuide" class="glass">W / S　Gaz ve geri vites　 ·　 A / D　Direksiyon　 ·　 Shift　Hızlan　 ·　 Boşluk　Fren　 ·　 M　Harita</div>
-<div id="campusNotice" hidden><span id="campusHeight"></span> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap katkıcıları</a> · Copernicus DEM</div>
 <dialog id="campusPlan" aria-labelledby="planTitle">
 <button autofocus id="kouClose" class="close" aria-label="Kapat">×</button>
 <small>KOCAELİ ÜNİVERSİTESİ • %72 ÖLÇEK</small>

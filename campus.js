@@ -292,7 +292,7 @@ function createCampusMap(){
     continue;
    }
    addCampusFacade({b,base,top,part,board,alt});
-   if(b.id===1056238452)Cinema.install(scene,b,top,part);
+   if(b.id===1056238452)Cinema.install(scene,b,alt,part,obstacle);
    if(b.door&&style.pattern!=='gate'){
     const [j,x,z,nx,nz]=b.door,ang=Math.atan2(nx,nz),y=alt(x,z);
     const a=b.r[0][j],e=b.r[0][(j+1)%b.r[0].length],width=Math.min(9,Math.hypot(a[0]-e[0],a[1]-e[1])*.96);
@@ -383,10 +383,8 @@ function createCampusMap(){
   }
   const nearby=destinations.reduce((a,b)=>distance(a,p)<distance(b,p)?a:b);
   const title=distance(nearby,p)<24?nearby.n:'Umuttepe';
-  const val=Math.round(389+(alt(p.x,p.z)-389)/S);
   const label=goal?goal.n+' · '+Math.round(distance(goal,p))+' m':title;
   const el=document.getElementById('location');if(el.textContent!==label)el.textContent=label;
-  document.getElementById('campusHeight').textContent='≈ '+val+' m rakım';
  }
  function init(getPosition,move,reset){
   const el=id=>document.getElementById(id),dlg=el('campusPlan'),list=el('kouList'),search=el('kouSearch'),atlas=el('kouAtlas');

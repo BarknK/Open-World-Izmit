@@ -4,7 +4,7 @@
 
 ## A Kapısı açık hava sineması
 
-Umuttepe Peronlar yakınında **Sinema** düğmesine veya **B** tuşuna bas. YouTube bağlantısını yapıştır ve **Herkes için başlat** seçeneğini kullan. Canlı yayın izliyorsan **Canlı yayın** kutusunu işaretle. Ekrana bakan oyuncular aynı yayına katılır. Herkes **Sesi aç** ile kendi sesini yönetir. **Ekrana bak** görüntüyü ortalar, **Geri dön** veya **Esc** oyuna döndürür.
+Umuttepe Peronlar yakınında **Sinema** düğmesine veya **B** tuşuna bas. YouTube bağlantısını yapıştır ve **Herkes için başlat** seçeneğini kullan. Canlı yayın izliyorsan **Canlı yayın** kutusunu işaretle. Ekrana bakan oyuncular aynı yayına katılır. Herkes **Sesi aç** ile kendi sesini yönetir. **Ekrana bak** görüntüyü ortalar, **Geri dön** veya **Esc** oyuna döndürür. **F** tam ekranı, **P** oyun müziğini, **Y** video sesini açar veya kapatır. **− / +** video görünürken video seviyesini, diğer zamanlarda oyun müziği seviyesini ayarlar.
 
 Peronlara yakın oyuncular yayını değiştirebilir veya **Yayını kapat** ile bitirebilir. Sunucu yeniden başladığında seçim sıfırlanır. Video doğrudan YouTube oynatıcısından gelir. Başka sitelerde oynatılmasına izin verilen videolar gerekir.
 

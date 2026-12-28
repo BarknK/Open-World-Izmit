@@ -935,10 +935,6 @@ function toggleCamera(){
 $('touchCamera').onclick=toggleCamera;
 window.addEventListener('keydown',e=>{
   if(!Online.canPlay()||Regions.busy()||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
-  if(Cinema.watching()&&!document.querySelector('dialog[open]')){
-    if(e.code==='Escape'||e.code==='KeyB'){e.preventDefault();Cinema.exit();}
-    return;
-  }
   if(Online.chatOpen()){
     if(e.code==='Escape'){e.preventDefault();Online.closeChat();}
     else if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target===$('worldChatText')){
@@ -950,7 +946,32 @@ window.addEventListener('keydown',e=>{
   if(e.target?.matches?.('input:not([type=range]),textarea,select,[contenteditable]'))return;
   const mapOpen=$('places').open||$('campusPlan').open;
   if(!mapOpen&&document.querySelector('dialog[open]'))return;
-  if(e.code==='KeyB'&&!mapOpen&&!e.repeat&&campusActive){Cinema.open();return;}
+  if(!mapOpen){
+    const volumeStep=['Minus','NumpadSubtract'].includes(e.code)?-5:
+      ['Equal','NumpadAdd'].includes(e.code)?5:0;
+    if(volumeStep){
+      e.preventDefault();
+      if(!Cinema.adjustVolume(volumeStep)){
+        musicVolume.value=clamp(Number(musicVolume.value)+volumeStep,0,100);
+        updateMusicVolume();
+        Online.message('Oyun müziği %'+musicVolume.value);
+      }
+      return;
+    }
+    if(['KeyB','KeyF','KeyP','KeyY'].includes(e.code)){
+      e.preventDefault();
+      if(e.repeat)return;
+      if(e.code==='KeyB')Cinema.open();
+      if(e.code==='KeyF')$('full').click();
+      if(e.code==='KeyP')$('music').click();
+      if(e.code==='KeyY')$('cinemaAudio').click();
+      return;
+    }
+  }
+  if(Cinema.watching()){
+    if(e.code==='Escape'){e.preventDefault();Cinema.exit();}
+    return;
+  }
   if(e.code==='KeyM'){
     e.preventDefault();
     if(!e.repeat)showPlaces(!mapOpen);
@@ -973,8 +994,6 @@ window.addEventListener('keydown',e=>{
   if(/^Digit[1-6]$/.test(e.code))visit(Number(e.code.at(-1))-1);
   else if(e.code==='KeyL')openLift();
   else if(e.code==='KeyR')cityInteract();
-  else if(e.code==='KeyP')$('music').click();
-  else if(e.code==='KeyF')$('full').click();
   else if(e.code==='KeyC')toggleCamera();
   else if(e.code==='Escape')HUD.unlock();
   else if(e.code!=='Space')startMusic();
