@@ -1,5 +1,6 @@
 'use strict';
 // One process, one shared world. No package installation is required.
+const World=require('./world');
 const Traffic=require('./traffic-server');
 const {performance}=require('node:perf_hooks');
 const os=require('node:os');
@@ -18,7 +19,7 @@ function state(p){
     !Number.isInteger(p.floor)||p.floor< -1||p.floor>3||
     ![p.x,p.y,p.z,p.angle].every(Number.isFinite)||
     Math.max(Math.abs(p.x),Math.abs(p.z))>2400||Math.abs(p.y)>800||Math.abs(p.angle)>7)return null;
- return {zone:p.zone,car:p.zone==='campus'&&p.car,floor:p.floor,x:p.x,y:p.y,z:p.z,angle:p.angle,speed:p.car&&Number.isFinite(p.speed)?Math.max(-8,Math.min(34,p.speed)):0};
+ return {zone:p.zone,car:p.zone==='campus'&&p.car,floor:p.floor,x:p.x,y:p.y,z:p.z,angle:p.angle,steer:p.car&&Number.isFinite(p.steer)?Math.max(-.7,Math.min(.7,p.steer)):0,brake:!!p.car&&!!p.brake,speed:p.car&&Number.isFinite(p.speed)?Math.max(-8,Math.min(34,p.speed)):0};
 }
 // No provider-specific player count is assumed. If known, leave ten percent free.
 function playerLimit(raw){
@@ -84,7 +85,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
   if(time>=reapAt){
    reapAt=time+200;
    for(const [token,s] of slots)if(time-s.time>15000)drop(token);
-   for(const [id,h] of hits)if((time-epoch)/1000-h.at>5){hits.delete(id);hitVersion++;}
+   for(const [id,h] of hits)if((time-epoch)/1000-h.at>(id>=World.firstPole?World.poleLifetime:5)){hits.delete(id);hitVersion++;}
   }
   if(performance.now()-checkAt>=3000){
    const load=performance.eventLoopUtilization(baseline).utilization;
@@ -118,11 +119,11 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    const d=s.ride&&driver(s.ride);
    const src=d||s;
    const p=src.pose,old=slot.sent.get(s.id);
-   if(old&&old.uid===s.uid&&old.revision===src.revision&&old.source===src.uid)continue;
+   if(old&&old.uid===s.uid&&old.revision===src.revision&&old.source===src.uid&&old.seat===(d?s.seat:0))continue;
    if(old&&old.uid===s.uid&&old.source===src.uid&&time-old.time<330&&
       (slot.pose.x-p.x)**2+(slot.pose.z-p.z)**2>125**2)continue;
-   players.push({...p,car:!d&&p.car,id:s.id,uid:s.uid,name:s.name,riding:d?.id??null,at:(src.time-epoch)/1000});
-   slot.sent.set(s.id,{uid:s.uid,revision:src.revision,source:src.uid,time});
+   players.push({...p,car:!d&&p.car,id:s.id,uid:s.uid,name:s.name,riding:d?.id??null,seat:d?s.seat:0,at:(src.time-epoch)/1000});
+   slot.sent.set(s.id,{uid:s.uid,revision:src.revision,source:src.uid,seat:d?s.seat:0,time});
   }
   for(const id of slot.sent.keys())if(!room.has(id)){removed.push(id);slot.sent.delete(id);}
   const out={players,removed,full,seq:slot.seq=(slot.seq||0)+1};
@@ -144,10 +145,12 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
   if(!slot.pose.car||slot.ride||!Array.isArray(data.hits))return;
   const t=(time-epoch)/1000;
   for(const h of data.hits.slice(0,8)){
-   if(!h||!Number.isInteger(h.id)||h.id<0||h.id>399||hits.has(h.id)||
+   if(!h||!Number.isInteger(h.id)||h.id<0||h.id>=World.firstPole+1024||hits.has(h.id)||
       ![h.x,h.z,h.dx,h.dz].every(Number.isFinite))continue;
    const r=Math.hypot(h.dx,h.dz);
-   if(r<1.98||r>3.01||Math.hypot(h.x-slot.pose.x,h.z-slot.pose.z)>12)continue;
+   const pole=h.id>=World.firstPole;
+   if(pole?(slot.pose.zone!=='campus'||Math.abs(r-1)>.001):(r<1.98||r>3.01))continue;
+   if(Math.hypot(h.x-slot.pose.x,h.z-slot.pose.z)>12)continue;
    hitVersion++;hits.set(h.id,{id:h.id,x:h.x,z:h.z,dx:h.dx,dz:h.dz,at:t});
   }
  }
@@ -201,11 +204,14 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    let denied=false;
    const d=driver(data.ride);
    if(!pose.car&&pose.zone==='campus'&&d&&d!==slot){
-    let seats=0;
-    if(slot.ride!==d.id)for(const p of rooms.get('campus').values())if(p.ride===d.id)seats++;
-    if(slot.ride===d.id||(!slot.ride&&seats<3&&Math.abs(d.pose.speed)<1.5&&
-        Math.hypot(pose.x-d.pose.x,pose.z-d.pose.z)<5))slot.ride=d.id;
-    else denied=true;
+    if(slot.ride!==d.id){
+     const taken=new Set();
+     for(const p of rooms.get('campus').values())if(p.ride===d.id)taken.add(p.seat);
+     const free=[1,2,3].find(i=>!taken.has(i));
+     if(!slot.ride&&free&&Math.abs(d.pose.speed)<1.5&&Math.hypot(pose.x-d.pose.x,pose.z-d.pose.z)<5){
+      slot.ride=d.id;slot.seat=free;
+     }else denied=true;
+    }
    }else{
     denied=!!data.ride;
     slot.ride=null;
@@ -213,7 +219,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    const old=slot.pose;
    if(!old||old.riding!==slot.ride||old.zone!==pose.zone||old.floor!==pose.floor||
       old.car!==pose.car||old.x!==pose.x||old.z!==pose.z||old.y!==pose.y||
-      old.angle!==pose.angle||old.speed!==pose.speed)slot.revision++;
+      old.angle!==pose.angle||old.steer!==pose.steer||old.brake!==pose.brake||old.speed!==pose.speed)slot.revision++;
    pose.riding=slot.ride;slot.pose=pose;slot.time=time;
    if(old?.car&&!pose.car)for(const other of rooms.get('campus').values())if(other.ride===slot.id)other.ride=null;
    postHits(data,slot,time);
@@ -231,7 +237,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    }
    const since=Number.isSafeInteger(data.chatSince)?data.chatSince:0;
    return reply(200,{token:data.delta&&data.token?undefined:token,id:slot.id,uid:slot.uid,limit,
-    ...viewFor(slot,data,time),...cinemaSync(slot,data,time),denied,ride:slot.ride,clock:(time-epoch)/1000,chatAck,
+    ...viewFor(slot,data,time),...cinemaSync(slot,data,time),denied,ride:slot.ride,seat:slot.ride?slot.seat:0,clock:(time-epoch)/1000,chatAck,
     presence:presence.filter(entry=>entry.id>(Number.isSafeInteger(data.presenceSince)?data.presenceSince:0)),
     chat:since>=chatSequence?[]:chat.filter(entry=>entry.id>since)});
   }

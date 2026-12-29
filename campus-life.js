@@ -1,14 +1,15 @@
 'use strict';
 
-function campusLandmarks({scene,part,board,alt,obstacle,buildings,roadClear,allowed,noise}){
+function campusLandmarks({scene,poles,part,board,alt,obstacle,buildings,roadClear,allowed,noise}){
  const bronze=0x99593b,stone=0xeee3ca,steel=0x243b41,oak=0xad673d;
  const column=new T.CylinderGeometry(.5,.5,1,14);
  const crown=new T.DodecahedronGeometry(.5,0);
  function flagpole(x,z,h){
   const y=alt(x,z);
-  part(x,y+h*.5,z,.108,h,.108,0xd6dcdb,0,column);
+  const mast=part(x,y+h*.5,z,.108,h,.108,0xd6dcdb,0,column);
   const flag=new T.Mesh(new T.PlaneGeometry(2.55,1.7),new T.MeshBasicMaterial({map:flagMap,side:T.DoubleSide}));
   flag.position.set(x+1.27,y+h-1,z);scene.add(flag);
+  poles.register(x,y,z,[mast],flag);
  }
  function garden(x,z,length,angle){
   const dx=Math.cos(angle),dz=-Math.sin(angle);
@@ -61,27 +62,45 @@ function campusLandmarks({scene,part,board,alt,obstacle,buildings,roadClear,allo
  }
  obstacle(64,27.4,14,14,0,'round',5.8*S);
 
- const y=alt(373.72,87);
- for(const x of [363.37,373.72,384.07]){
-  part(x,alt(x,87)+2,87,.9,4.85,5,steel);
-  obstacle(x,87,.9,5);
- }
- part(373.72,y+4.59,87,22.4,1.25,7,steel);
- for(const sign of [-1,1])board('B KAPISI   •   KOCAELİ ÜNİVERSİTESİ',373.72,y+4.6,87+sign*3.54,19,sign<0?pi:0,'#20343e','#f7f5ee',.94);
  }
  const S=Umuttepe.scale;
  gates((x,y,z,w,h,d,...rest)=>part(x*S,y,z*S,w*S,h,d*S,...rest),
   (x,z)=>alt(x*S,z*S),(x,z,w,d,...rest)=>obstacle(x*S,z*S,w*S,d*S,...rest),
   (text,x,y,z,w,...rest)=>board(text,x*S,y,z*S,w*S,...rest));
+ // Use a median post only where the two lanes are far enough apart.
+ for(const {gate} of buildings){
+  if(!gate)continue;
+  const left=gate.posts[0],right=gate.posts.at(-1);
+  const x=(left[0]+right[0])/2,z=(left[1]+right[1])/2;
+  const dx=right[0]-left[0],dz=right[1]-left[1],span=Math.hypot(dx,dz);
+  const angle=-Math.atan2(dz,dx),nx=-dz/span,nz=dx/span;
+  const y=Math.max(...gate.posts.map(p=>alt(...p)))+4.42;
+  for(const [a,c] of gate.posts){
+   const base=alt(a,c);
+   part(a,(base+y)/2-.16,c,.72,y-base+.32,3.5,steel,angle);
+   for(const s of [-1,1]){
+    part(a+s*nx*2,base+.22,c+s*nz*2,.89,.49,1.06,0xbeb6a4,angle);
+    part(a+s*nx*1.79,base+1,c+s*nz*1.79,.54,.18,.08,0xefbd51,angle);
+   }
+   obstacle(a,c,.79,5.1,angle);
+  }
+  part(x,y,z,span+1.1,1.2,5.05,steel,angle);
+  part(x,y+.66,z,span+1.34,.14,5.28,0xb9bdb8,angle);
+  for(const s of [-1,1]){
+   board(gate.letter+' KAPISI   •   KOCAELİ ÜNİVERSİTESİ',x+s*nx*2.55,y,z+s*nz*2.55,
+    span-.85,angle+(s<0?pi:0),'#20343e','#f7f5ee',.94);
+   for(const side of [-1,1]){
+    part(x+side*nz*span/4+nx*s*1.52,y-.63,z-side*nx*span/4+nz*s*1.52,1.13,.08,.4,0xffedbf,angle);
+   }
+  }
+ }
  const focus=new Map([
-  [299033350,['TEKNOLOJİ FAKÜLTESİ',0xa05d48,21]],
   [298540231,['KÜTÜPHANE',0x485761,22]],
-  [299033668,['ÖĞRENCİ YEMEKHANESİ',0x9a4939,25]],
+  [299033668,['ÖĞRENCİ YEMEKHANESİ',0x9a4939,10]],
   [299203729,['SOSYAL TESİSLER',0x86604a,17]],
   [299032569,['REKTÖRLÜK',0x595d64,16]],
   [299033352,['KÜLTÜR VE KONGRE MERKEZİ',0x8e5432,28]],
-  [299203727,['BİLGİ İŞLEM',0x31605f,11]],
-  [5846753,['MÜHENDİSLİK FAKÜLTESİ',0x9d5943,14]]
+  [299203727,['BİLGİ İŞLEM',0x31605f,11]]
  ]);
  for(const b of buildings){
   if(!focus.has(b.id))continue;
@@ -113,7 +132,7 @@ function campusLandmarks({scene,part,board,alt,obstacle,buildings,roadClear,allo
    }
    const [a,c]=point(side*(width*.5+1.5),3.3);
    if(allowed(a,c)&&roadClear(a,c,1))garden(a,c,3.7,angle);
-   if(side<0)flagpole(...point(side*(width*.5-.88),2.53),7.82);
+   if(side<0&&!dining)flagpole(...point(side*(width*.5-.88),2.53),7.82);
   }
   fit(0,glassTop+.32,.43,width+.85,.78,.94,stone);
   fit(0,glassTop+.76,.46,width+1.16,.15,1.17,accent);
@@ -132,20 +151,21 @@ function campusLandmarks({scene,part,board,alt,obstacle,buildings,roadClear,allo
    }
    fit(0,glassTop/2+2.11,1.63,.13,glassTop-4.18,.12,steel);
   }else if(dining){
-   for(const s of [-1,1])for(let j=0;j<16;j++){
-    const u=s*(3.8+j*.54);
-    fit(u,3.26,1.45,.536,.165,1.97,j%2?0xffeaca:0xba4936);
-    fit(u,3.09,2.39,.535,.34,.075,j%2?0xffeaca:0xba4936);
+   // Short facets follow the concave edge of Gençlik Meydanı.
+   for(const edge of [19,22,23]){
+    const [ax,az]=b.r[0][edge],[bx,bz]=b.r[0][(edge+1)%b.r[0].length];
+    const length=Math.hypot(bx-ax,bz-az),dx=(bx-ax)/length,dz=(bz-az)/length;
+    const a=Math.atan2(dz,-dx),count=Math.ceil(length/.55);
+    for(let j=0;j<count;j++){
+     const along=(j+.5)*length/count,px=ax+dx*along,pz=az+dz*along;
+     const tone=j%2?0xffeaca:0xba4936;
+     part(px+dz*1.09,y+3.14,pz-dx*1.09,length/count+.008,.15,2.2,tone,a);
+     part(px+dz*2.14,y+2.99,pz-dx*2.14,length/count+.008,.31,.08,tone,a);
+    }
+    const px=(ax+bx)/2+dz*2,pz=(az+bz)/2-dx*2,grade=alt(px,pz);
+    part(px,(grade+y+3.14)/2,pz,.19,3.2+y-grade,.19,stone,a,column);
    }
-   for(const u of [-11.8,-6.3,6.3,11.8])fit(u,1.67,2.24,.12,3.31,.12,oak,column);
    for(let i=0;i<3;i++)fit(0,top+.18*i,.14-i*.33,width+2.6-i*.52,.23,1.25,0x9f5140);
-  }else if(b.id===299033350){
-   for(const s of [-1,1]){
-    for(let j=0;j<7;j++)fit(s*(7.51+j*.48),glassTop/2,.89,.126,glassTop,.75,0xc99169);
-    for(let j=0;j<3;j++)fit(s*13.85,1.78+3.14*j,.23,6.25,.17,.48,accent);
-   }
-   fit(0,top+.15,.47,width+2,.39,1.67,bronze);
-   for(let j=-5;j<=5;j++)fit(j*.65,3.21,2.08,.098,.115,3.62,steel);
   }else if(b.id===299033352||b.id===299032569){
    for(let j=-3;j<=3;j++){
     if(j===0)continue;
@@ -164,7 +184,7 @@ function campusLandmarks({scene,part,board,alt,obstacle,buildings,roadClear,allo
   board(title,x+nx*3.36,y+3.95,z+nz*3.36,7.08,angle,'#20343d','#f7efd9',.95);
   for(let j=-3;j<=3;j++)fit(j,3.24,2.75,.49,.05,.34,0xffedbf);
   if(dining||library){
-   for(const s of [-1,1])for(let j=0;j<3;j++){
+   for(const s of [-1,1])for(let j=0;j<(dining?1:3);j++){
     const [a,c]=point(s*(6.5+j*4.7),7.4);
     if(!allowed(a,c)||!roadClear(a,c,1.8))continue;
     const h=alt(a,c);
@@ -181,23 +201,93 @@ function campusLandmarks({scene,part,board,alt,obstacle,buildings,roadClear,allo
 
 
 // The two directions of the campus ring follow separate mapped carriageways.
+// Poles use the static scenery batches. Only struck instances move.
+class CampusPoles {
+ constructor(obstacle){
+  this.items=[];
+  this.falling=new Set();
+  this.register=(x,y,z,parts,attachment,type=attachment?'flag':'lamp',existing=null)=>{
+   const pole=existing||obstacle(x,z,parts[0][3],parts[0][5],0,'pole');
+   const panels=[].concat(attachment||[]).map(mesh=>{
+    mesh.updateMatrix();
+    mesh.matrixAutoUpdate=false;
+    return {mesh,start:mesh.matrix.clone()};
+   });
+   Object.assign(pole,{kind:'pole',type,id:World.firstPole+this.items.length,y,parts,panels});
+   this.items.push(pole);
+   for(const part of parts)part.movable=true;
+   return pole;
+  };
+ }
+ strike(p,dx,dz,age=0){
+  if(p.broken)return;
+  p.broken=true;
+  p.age=age;
+  p.at=null;
+  p.axis=new T.Vector3(dz,0,-dx).normalize();
+  p.origin=new T.Matrix4().makeTranslation(-p.x,-p.y,-p.z);
+  this.falling.add(p);
+ }
+ receive(h){
+  const p=this.items[h.id-World.firstPole];
+  if(!p||Math.hypot(p.x-h.x,p.z-h.z)>.15||p.lastHit===h.at)return;
+  p.lastHit=h.at;
+  const age=Math.max(0,Online.clock()-h.at);
+  if(p.broken)p.age=Math.max(age,Math.min(p.age,1.6));
+  else this.strike(p,h.dx,h.dz,age);
+  p.at=h.at;
+ }
+ update(dt){
+  if(!this.falling.size)return;
+  const move=new T.Matrix4(),matrix=new T.Matrix4();
+  for(const p of this.falling){
+   p.age+=dt;
+   const restore=(p.at!==null&&Online.active()?Online.clock()-p.at:p.age)>=World.poleLifetime;
+   if(restore&&Math.hypot(pos.x-p.x,pos.z-p.z)<2.6)continue;
+   if(restore){
+    p.broken=false;
+    this.falling.delete(p);
+    move.identity();
+   }else{
+    if(p.hidden)continue;
+    const t=Math.min(1,p.age/.52);
+    const angle=1.55*(.36*t+.64*t*t);
+    const scale=Math.min(1,Math.max(0,(1.65-p.age)/.45));
+    p.hidden=scale===0;
+    move.makeRotationAxis(p.axis,angle).scale(new T.Vector3(scale,scale,scale));
+    move.setPosition(p.x,p.y+.13*t,p.z).multiply(p.origin);
+   }
+   if(restore)p.hidden=false;
+   for(const {mesh,index,start} of p.parts){
+    mesh.setMatrixAt(index,matrix.multiplyMatrices(move,start));
+    mesh.instanceMatrix.needsUpdate=true;
+   }
+   for(const {mesh,start} of p.panels){
+    mesh.matrix.multiplyMatrices(move,start);
+    mesh.matrixWorldNeedsUpdate=true;
+    mesh.visible=!p.hidden;
+   }
+  }
+ }
+}
+
 class CampusDrive {
  constructor(campus,parent,people){
+  this.poles=campus.userData.poles;
+  this.contacts=[];
   this.people=people;
   this.people.forEach((a,i)=>{a.netId=i;a.homePose=a.model.root.position.clone();});
   this.driving=false;
   this.speed=0;
   this.traffic=[];
   const roads=Umuttepe.roads;
-  this.streets=roads.filter(([k,,id])=>['service','residential','secondary','unclassified','trunk'].includes(k)&&id!==299332017);
-  for(const [k,curve] of World.rings(T,KOUMAP).entries()){
-   const length=curve.getLength();
-   for(let i=0;i<12;i++){
-    const vehicle=car(i,parent,campus);
-    this.traffic.push({...vehicle,curve,length,distance:length*(i+.42*k)/12,velocity:7.4+.6*k});
-   }
+  this.streets=roads.filter(CampusTraffic.street);
+  this.slots=CampusTraffic.build(T,World,KOUMAP,TrafficPlan);
+  for(const [i,slot] of this.slots.entries()){
+   const vehicle=car(i,parent,campus);
+   this.traffic.push({...vehicle,slot,distance:slot.d});
   }
-  this.vehicle=car(99,parent,campus,0x177d88);
+  this.vehicle=MotorCar.make(campus,0x177d88);
   this.vehicle.root.scale.setScalar(.00001);this.vehicle.shadow.visible=false;
   this.button=$('drive');
   this.button.onclick=()=>this.toggle();
@@ -227,7 +317,7 @@ class CampusDrive {
   for(const start of sorted){
    const {x,z,angle}=start;
    if(!this.clear(x,z,angle)||this.vehicleAt(x,z,angle)||this.pedestrianAt(x,z,angle)||
-      this.traffic.some(v=>Math.hypot(v.root.position.x-x,v.root.position.z-z)<6))continue;
+      this.traffic.some(v=>v.ready&&Math.hypot(v.root.position.x-x,v.root.position.z-z)<6))continue;
    const heading=angle+(!start.gate&&Math.cos(angle-yaw)>0?pi:0);
    fallback??={...start,angle:heading};
    for(const a of [heading,heading+pi]){
@@ -256,11 +346,13 @@ class CampusDrive {
    }
    return;
   }
+  if(Umuttepe.bridge.on(pos))return;
   const start=this.nearest();
   if(!start)return;
   this.driving=true;this.speed=0;this.heading=start.angle;
   this.steer=this.roll=this.dive=this.spin=0;this.viewAngle=this.heading;
-  this.previousCamera=firstPerson;
+  this.previousCamera=firstPerson;this.resetCamera();this.yawRate=0;
+  if(firstPerson)this.toggleCamera();
   player.root.visible=false;player.shadow.visible=false;
   pos.set(start.x,Umuttepe.alt(start.x,start.z),start.z);
   this.vehicle.root.scale.setScalar(1);this.vehicle.shadow.visible=true;
@@ -271,7 +363,7 @@ class CampusDrive {
  }
  reset(){
   if(!this.driving)return;
-  this.driving=false;this.speed=0;
+  this.driving=false;this.speed=0;this.resetCamera();
   this.vehicle.root.scale.setScalar(.00001);this.vehicle.shadow.visible=false;
   player.root.visible=true;firstPerson=this.previousCamera;
   player.root.scale.setScalar(firstPerson?.00001:1);player.shadow.visible=!firstPerson;
@@ -298,7 +390,7 @@ class CampusDrive {
   const u=Math.sin(a),v=Math.cos(a);
   const inside=p=>{
    const dx=p.x-x,dz=p.z-z;
-   if(Math.abs(dx)>3||Math.abs(dz)>3)return false;
+   if(Math.abs(dx)>3||Math.abs(dz)>3||Math.abs(p.y-Umuttepe.alt(x,z))>2.1)return false;
    const front=dx*u+dz*v;
    return front*sign>=0&&Math.abs(front)<2.44&&Math.abs(dx*v-dz*u)<1.29;
   };
@@ -320,6 +412,7 @@ class CampusDrive {
  }
  receive(hits){
   for(const h of hits){
+   if(h.id>=World.firstPole){this.poles.receive(h);continue;}
    const actor=this.people[h.id];
    if(!actor||actor.seated||actor.lastHit===h.at)continue;
    actor.lastHit=h.at;
@@ -371,15 +464,17 @@ class CampusDrive {
   const pedal=touchBoost&&throttle>=-.15?1:throttle;
   const turn=clamp(down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+joystick.x,-1,1);
   const braking=keys.has('Space')||running;
+  this.braking=braking||pedal*this.speed<0;
   const oldSpeed=this.speed;
   const boost=touchBoost||keys.has('ShiftLeft')||keys.has('ShiftRight');
   const vmax=boost?34:23;
   const slices=Math.max(1,Math.ceil(dt*90)),h=dt/slices;
   for(let i=0;i<slices;i++){
    const s=Math.abs(this.speed);
-   const resist=.66+.002*s*s;
+   const resist=.66+.002*s*s+(pedal===0&&!braking?.046*s:0);
    const brake=braking?25:pedal*this.speed<0?15:0;
-   this.steer=T.MathUtils.damp(this.steer,-turn*(.61/(1+.007*s*s)),turn?6:10,h);
+   const lock=.645/(1+.0064*s*s);
+   this.steer=T.MathUtils.damp(this.steer,-turn*lock,turn?8.6:12,h);
    const ux=Math.sin(this.heading),uz=Math.cos(this.heading);
    const grade=(Umuttepe.alt(pos.x+ux,pos.z+uz)-Umuttepe.alt(pos.x-ux,pos.z-uz))*.5;
    const motor=brake?0:pedal*(pedal>0?(boost?15:9):5.4)*Math.max(0,1-.62*(s/vmax)**3);
@@ -387,14 +482,26 @@ class CampusDrive {
    this.speed+=force*h;
    this.speed=Math.sign(this.speed)*Math.max(0,Math.abs(this.speed)-(resist+brake+(s>vmax?6:0))*h);
    this.speed=clamp(this.speed,-8,Math.max(vmax,s));
-   if(!this.speed)continue;
+   if(!this.speed){this.yawRate=0;continue;}
    const travel=this.speed*h;
-   const omega=clamp(this.speed*Math.tan(this.steer)/2.6,-1.38,1.38);
-   const angle=this.heading+omega*h;
-   const x=pos.x+Math.sin(angle)*travel,z=pos.z+Math.cos(angle)*travel;
+   // Bicycle model, limited lateral acceleration and a short suspension response.
+   const slip=Math.atan(.5*Math.tan(this.steer));
+   const maxYaw=Math.min(1.46,(braking?9.5:13.6)/Math.max(1,s));
+   const omega=clamp(this.speed*Math.sin(slip)/1.3,-maxYaw,maxYaw);
+   this.yawRate=T.MathUtils.damp(this.yawRate,omega,16,h);
+   const angle=this.heading+this.yawRate*h;
+   const direction=angle+Math.atan(1.3*this.yawRate/this.speed);
+   const x=pos.x+Math.sin(direction)*travel,z=pos.z+Math.cos(direction)*travel;
    const person=this.pedestrianAt(x,z,angle,Math.sign(travel));
-   if((person&&!person.model)||!this.clear(x,z,angle)||this.vehicleAt(x,z,angle,World.carBox(pos.x,pos.z,this.heading))){
-    this.speed=0;break;
+   this.contacts.length=0;
+   if((person&&!person.model)||!Umuttepe.carClear(World.carBox(x,z,angle),this.contacts)||this.vehicleAt(x,z,angle,World.carBox(pos.x,pos.z,this.heading))){
+    this.speed=this.yawRate=0;break;
+   }
+   // Commit only after the move is accepted. Spawn checks never break anything.
+   for(const p of this.contacts){
+    const dx=Math.sin(angle)*Math.sign(travel),dz=Math.cos(angle)*Math.sign(travel);
+    this.poles.strike(p,dx,dz);
+    Online.impact({id:p.id,x:p.x,z:p.z,dx,dz});
    }
    if(person)this.sit(person,angle);
    pos.set(x,Umuttepe.alt(x,z),z);this.heading=angle;
@@ -402,57 +509,83 @@ class CampusDrive {
   }
   this.place(this.vehicle,pos.x,pos.z,this.heading);
   this.dive=T.MathUtils.damp(this.dive,clamp((oldSpeed-this.speed)/Math.max(.01,dt)*.004,-.033,.06),10,dt);
-  this.roll=T.MathUtils.damp(this.roll,clamp(this.steer*this.speed**2*.002,-.052,.052),7,dt);
+  this.roll=T.MathUtils.damp(this.roll,clamp(this.yawRate*this.speed*.004,-.052,.052),7,dt);
   this.vehicle.root.rotation.x+=this.dive;
   this.vehicle.root.rotation.z+=this.roll;
   for(const {joint,front} of this.vehicle.wheels)joint.rotation.set(this.spin,front?this.steer:0,0,'YXZ');
   this.viewAngle=T.MathUtils.damp(this.viewAngle,this.heading,8,dt);
-  yaw=this.viewAngle+pi;
-  this.camera();
+  this.vehicle.controls(this.steer,this.speed,this.braking);
+  this.vehicle.occupy(Online.occupants(),this.inside?0:-1);
+  this.camera(this.speed,this.vehicle,0,this.viewAngle,dt);
  }
- camera(speed=this.speed){
-  const target=pos.clone();target.y+=1.12;
-  const back=vec(Math.sin(yaw),0,Math.cos(yaw));
-  let distance=7.75+Math.abs(speed)*.085;
-  for(let d=1.5;d<distance;d+=.35)if(!Umuttepe.allowed(pos.x+back.x*d,pos.z+back.z*d,true)){distance=d-.35;break;}
-  camera.position.copy(target).addScaledVector(back,distance);
-  camera.position.y=Math.max(target.y+3.22,Umuttepe.alt(camera.position.x,camera.position.z)+2.6);
-  camera.lookAt(target.addScaledVector(back,-2.65));
+ resetCamera(){
+  if(this.inside){camera.fov=59;camera.updateProjectionMatrix();}
+  this.inside=false;this.look=0;this.lookYaw=null;this.lookTimer=0;pitch=.16;
+  $('touchCamera').setAttribute('aria-pressed',String(firstPerson));
+ }
+ toggleCamera(){
+  this.inside=!this.inside;this.look=0;this.lookYaw=null;pitch=this.inside?.165:.16;
+  camera.fov=this.inside?78:59;camera.updateProjectionMatrix();
+  $('touchCamera').setAttribute('aria-pressed',String(this.inside));
+ }
+ camera(speed,vehicle,seat,heading,dt){
+  const change=this.lookYaw==null?0:yaw-this.lookYaw;
+  if(Math.abs(change)>.0001){
+   this.look+=change;this.lookTimer=1.25;
+  }else if(this.driving&&Math.abs(speed)>1&&(this.lookTimer-=dt)<0){
+   this.look=T.MathUtils.damp(this.look,0,4,dt);
+  }
+  this.look=this.inside?clamp(this.look,-2.72,2.72):Math.atan2(Math.sin(this.look),Math.cos(this.look));
+  yaw=this.lookYaw=heading+pi+this.look;
+  if(this.inside){
+   const origin=vehicle.seats[seat].mount.position,root=vehicle.root;
+   // Lean toward the aisle in the rear so the headrest doesn't fill the screen.
+   camera.position.set(seat>1?origin.x*.24:origin.x,seat>1?1.342:1.295,origin.z+.052).applyQuaternion(root.quaternion).add(root.position);
+   const gaze=vec(Math.sin(this.look),-Math.tan(clamp(pitch,-.64,.76)),Math.cos(this.look));
+   camera.lookAt(gaze.applyQuaternion(root.quaternion).add(camera.position));
+  }else{
+   const target=pos.clone();target.y+=1.17;
+   const back=vec(Math.sin(yaw),0,Math.cos(yaw));
+   let distance=7.4+Math.abs(speed)*.086;
+   for(let d=1.5;d<distance;d+=.35)if(!Umuttepe.allowed(pos.x+back.x*d,pos.z+back.z*d,true)){distance=d-.35;break;}
+   camera.position.copy(target).addScaledVector(back,distance);
+   const rise=clamp(1.87+pitch*7,.18,9);
+   camera.position.y=Math.max(target.y+rise,Umuttepe.alt(camera.position.x,camera.position.z)+1.28);
+   camera.lookAt(target.addScaledVector(back,-2.25));
+  }
   if(this.driving){
-   const label=Math.round(Math.abs(this.speed)*3.6)+' km/sa';
+   const label=(speed<-.1?'R':Math.abs(speed)<.1?'N':'D')+'  ·  '+Math.round(Math.abs(speed)*3.6)+' km/sa';
    if($('speed').textContent!==label)$('speed').textContent=label;
   }
  }
  animate(dt){
+  this.poles.update(dt);
   const shared=Online.traffic()?.ring;
+  if(!shared)CampusTraffic.advance(this.slots,dt,(p,old)=>{
+   const x=pos.x-p.x,z=pos.z-p.z,gap=Math.hypot(x,z);
+   if(!old&&gap<5)return true;
+   if(gap<(this.driving?5.3:3.2)&&Math.abs(x*p.dir.z-z*p.dir.x)<(this.driving?2.1:1.32)&&
+     x*p.dir.x+z*p.dir.z>0&&!Umuttepe.bridge.on(pos))return true;
+   if(old&&this.driving&&gap<5&&World.blockedByCar(World.carBox(p.x,p.z,p.angle),
+    World.carBox(pos.x,pos.z,this.heading),World.carBox(old.x,old.z,old.angle)))return true;
+   return gap<85&&!!this.pedestrianAt(p.x,p.z,p.angle,1);
+  });
   for(const [index,vehicle] of this.traffic.entries()){
-   const {curve,length}=vehicle;
-   if(shared){
+   const {slot}=vehicle,{length}=slot;
+   let d=slot.d;
+   if(Number.isFinite(shared?.[index])){
     const delta=World.wrap(shared[index]-vehicle.distance+length/2,length)-length/2;
-    vehicle.distance=World.wrap(vehicle.distance+delta*(Math.abs(delta)>3?1:1-Math.exp(-19*dt)),length);
-    const u=vehicle.distance/length,p=curve.getPointAt(u),dir=curve.getTangentAt(u);
-    this.place(vehicle,p.x,p.z,Math.atan2(dir.x,dir.z));vehicle.ready=true;
-    for(const {joint} of vehicle.wheels)joint.rotation.x=vehicle.distance/.345;
-    continue;
+    d=World.wrap(vehicle.distance+delta*(Math.abs(delta)>3?1:1-Math.exp(-19*dt)),length);
    }
-   const queued=this.traffic.some(other=>other!==vehicle&&other.curve===curve&&
-    (other.distance-vehicle.distance+length)%length<6.7);
-   if(queued)continue;
-   const nextDistance=(vehicle.distance+vehicle.velocity*dt)%length;
-   const p=curve.getPointAt(nextDistance/length);
-   const dir=curve.getTangentAt(nextDistance/length);
-   const gap=Math.hypot(pos.x-p.x,pos.z-p.z);
-   const lateral=Math.abs((pos.x-p.x)*dir.z-(pos.z-p.z)*dir.x);
-   if(gap<(this.driving?5.3:3.2)&&lateral<(this.driving?2.1:1.32)&&
-      (pos.x-p.x)*dir.x+(pos.z-p.z)*dir.z>0&&vehicle.ready)continue;
-   const a=Math.atan2(dir.x,dir.z);
-   if(vehicle.ready&&this.driving&&gap<5&&World.blockedByCar(
-    World.carBox(p.x,p.z,a),World.carBox(pos.x,pos.z,this.heading),
-    World.carBox(vehicle.root.position.x,vehicle.root.position.z,vehicle.root.rotation.y)))continue;
-   if(vehicle.ready&&gap<110&&this.pedestrianAt(p.x,p.z,a,1))continue;
-   vehicle.distance=nextDistance;vehicle.ready=true;
-   for(const {joint} of vehicle.wheels)joint.rotation.x=nextDistance/.345;
-   this.place(vehicle,p.x,p.z,Math.atan2(dir.x,dir.z));
+   const p=shared?CampusTraffic.sample(slot,d):slot.p;
+   if(!p){
+    vehicle.ready=false;vehicle.root.scale.setScalar(.00001);vehicle.shadow.visible=false;
+   }else{
+    this.place(vehicle,p.x,p.z,p.angle);
+    vehicle.ready=true;vehicle.root.scale.setScalar(1);vehicle.shadow.visible=true;
+    for(const {joint} of vehicle.wheels)joint.rotation.x=p.travel/.345;
+   }
+   vehicle.distance=d;
   }
  }
 }
@@ -599,15 +732,147 @@ class CampusAnimal {
  }
 }
 
+// Choose scattered starts along walkable routes, not a crowd per named building.
+// One seeded pass keeps actor IDs and accessories identical for late joiners.
+function campusWalkers(campus,crowd){
+ const starts=[],walkers=[];
+ const gate=Umuttepe.stop.go;
+ const used=new Map();
+ const routes=campus.userData.walkingRoutes;
+ const candidates=[];
+ for(const route of routes){
+  for(let i=0;i<route.length;i+=9){
+   const point=Math.min(route.length-1,i+Math.floor(rand(0,8)));
+   const [x,z]=route[point],near=Math.hypot(x-gate[0],z-gate[1])<62;
+   candidates.push({route,point,x,z,near,order:rand()});
+  }
+ }
+ candidates.sort((a,b)=>a.order-b.order);
+ for(const spacing of [24,15,9]){
+  for(const c of candidates){
+   const {route,point,x,z,near}=c;
+   const n=used.get(route)||0;
+   if(n>=Math.ceil(route.length/35)||near&&n)continue;
+   const gap=near?23:spacing;
+   if(starts.some(p=>(p.x-x)**2+(p.z-z)**2<gap*gap))continue;
+   const model=person(false,null,crowd,campus);
+   model.root.scale.setScalar(rand(.86,1.03));
+   model.root.position.set(x,Umuttepe.alt(x,z),z);
+   const jog=route.length>24&&walkers.length%5===0;
+   walkers.push(new CampusPedestrian(model,route,point,rand()<.5?1:-1,jog?rand(3.6,4.3):rand(1.08,1.72)));
+   starts.push(c);used.set(route,n+1);
+   if(walkers.length>=218)return walkers;
+  }
+ }
+ return walkers;
+}
+
+class CampusActivity {
+ constructor(crowd,campus,x,z,a){
+  const m=this.model=person(false,null,crowd,campus);
+  m.root.position.set(x,Umuttepe.alt(x,z)+.035,z);
+  m.root.rotation.y=a;
+  this.prop=group(m.body);
+ }
+ update(dt,t){
+  const m=this.model;
+  pose(m,0,dt,t);
+  this.act(t+m.basePhase,m.limbs[0].arm,m.limbs[1].arm);
+ }
+}
+class Reader extends CampusActivity {
+ constructor(...args){
+  super(...args);
+  const book=this.prop;
+  book.position.set(0,1.17,.445);
+  book.rotation.x=-.48;
+  for(const s of [-1,1]){
+   const half=group(book,0,0,0,s*.32);
+   box(half,0x9f3340,s*.123,0,.022,.25,.32,.038);
+   box(half,0xfff0ce,s*.12,0,-.001,.23,.304,.022);
+   for(let k=0;k<6;k++)box(half,0x645852,s*.123,k*.037-.09,-.014,.17,.006,.003);
+  }
+  this.page=group(book);
+  box(this.page,0xfff9e7,.11,0,0,.22,.292,.008);
+ }
+ act(t,left,right){
+  this.page.rotation.y=.33+2.47*clamp((t%5-4)*1.5,0,1);
+  left.rotation.x=right.rotation.x=-1.19;
+  left.rotation.z=.22;right.rotation.z=-.22;
+  this.model.body.rotation.x=.075;
+ }
+}
+class BasketballPlayer extends CampusActivity {
+ constructor(...args){
+  super(...args);
+  oval(this.prop,0xe67126,0,0,0,.286,.286,.286);
+  for(const a of [0,pi/2])shape(this.prop,basketSeam,0x462d22,0,0,0,1,1,1).rotation.y=a;
+ }
+ act(t,left,right){
+  const bounce=Math.abs(Math.sin(t*4.1));
+  this.prop.position.set(.435,.115+.78*bounce,.4);
+  this.prop.rotation.x=t*3;
+  right.rotation.x=-.33-.56*bounce;
+  right.rotation.z=.24;left.rotation.x=-.47;
+ }
+}
+const basketSeam=new THREE.TorusGeometry(.144,.007,5,18);
+class Photographer extends CampusActivity {
+ constructor(...args){
+  super(...args);
+  soft(this.prop,0x22333c,0,0,0,.35,.19,.135);
+  box(this.prop,0xc9d3d9,0,.088,0,.34,.037,.137);
+  rod(this.prop,0x14232b,0,0,.115,.085,.135).rotation.x=pi/2;
+  rod(this.prop,0x448caf,0,0,.185,.064,.011).rotation.x=pi/2;
+  this.flash=box(this.prop,0xfff5c2,.107,.136,.06,.094,.058,.025);
+ }
+ act(t,left,right){
+  const up=clamp(Math.sin(t)*2+.45,0,1);
+  this.model.body.rotation.y=.55*Math.sin(t*.62);
+  this.prop.position.set(0,1.04+.59*up,.533-.17*up);
+  left.rotation.x=right.rotation.x=-1.05-1.1*up;
+  left.rotation.z=.27;right.rotation.z=-.27;
+  this.flash.scale.x=t%tau<.12?.15:.064;
+ }
+}
+class Guitarist extends CampusActivity {
+ constructor(...args){
+  super(...args);
+  const g=this.prop;
+  g.position.set(.04,1.04,.317);g.rotation.z=-.29;
+  for(const [x,r] of [[.14,.48],[-.096,.38]])oval(g,0xd59248,x,0,0,r,r,.199);
+  rod(g,0x512d23,.004,0,.095,.078,.026).rotation.x=pi/2;
+  box(g,0x683d2c,-.51,0,.03,.64,.092,.082);
+  box(g,0xa56031,-.865,0,.03,.18,.128,.072);
+  for(let k=0;k<4;k++)box(g,0xf7deae,-.33,.012*k-.019,.112,1.104,.005,.004);
+  for(let k=0;k<8;k++)box(g,0xcca885,-.32-.055*k,0,.073,.009,.09,.006);
+ }
+ act(t,left,right){
+  left.rotation.set(-1.27,0,-.39+.08*Math.sin(t*2));
+  right.rotation.set(-.78+.23*Math.sin(t*10),0,-.35);
+  this.model.body.rotation.y=.09*Math.sin(t*2.5);
+ }
+}
+class Exerciser extends CampusActivity {
+ act(t){
+  const jump=(1-Math.cos(t*5.5))*.5;
+  this.model.body.position.y=.25*jump;
+  for(const {leg,arm,side} of this.model.limbs){
+   arm.rotation.set(0,0,side*(.14+jump*2.56));
+   leg.rotation.z=side*.54*jump;
+  }
+ }
+}
+
 function campusLife(campus,crowd){
  const actors=[],occupied=[];
  const clear=campusRoadClear(Umuttepe.roads);
- const homeSpots=[[25,-28],[64,26],[-58,281],[76,297],[585,343],[94,211],[-43,192],[26,184],[155,380],[378,412],[-216,53],[373,98],[198,111],[325,245]].map(Umuttepe.point);
+ const homeSpots=[[545,-116],[-401,94],[-748,846],[-188,780],[6,1004],[707,207],[-175,-53],[-58,281],[76,297],[585,343],[94,211],[-43,192],[26,184],[155,380],[378,412],[-216,53],[373,98],[198,111],[325,245]].map(Umuttepe.point);
  function site(x,z,radius,lawn){
   for(let i=0;i<160;i++){
    const a=i*2.39996,d=radius+2+Math.sqrt(i)*2.6,px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;
    if(lawn&&(!clear(px,pz,radius+1.2)||!campus.userData.onGrass(px,pz,radius)))continue;
-   if(!lawn&&radius>.6&&!clear(px,pz,.12))continue;
+   if(!lawn&&radius>.6&&!clear(px,pz,radius))continue;
    if(occupied.some(([u,v,r])=>Math.hypot(px-u,pz-v)<radius+r))continue;
    if(!Umuttepe.allowed(px,pz))continue;
    let fits=true;
@@ -619,8 +884,12 @@ function campusLife(campus,crowd){
    occupied.push([px,pz,radius]);return [px,pz];
   }
  }
+ for(const [x,z,a,Job] of [[22,-23,1.73,Photographer],[69,48,-2.1,Reader],[46,-22,.08,CampusBreak]]){
+  const p=site(x*Umuttepe.scale,z*Umuttepe.scale,1.1,false);
+  if(p)actors.push(new Job(crowd,campus,...p,a,true));
+ }
  for(const [i,[x,z]] of homeSpots.entries()){
-  const open=site(x,z,2.7,true);
+  const open=i%2===0&&site(x,z,2.7,true);
   if(open){
    const [u,v]=open,y=Umuttepe.alt(u,v);
    const rug=group(crowd,u,y+.077,v);
@@ -637,16 +906,24 @@ function campusLife(campus,crowd){
    box(rug,0xb58146,0,.216,-.42,.57,.37,.38);
    box(rug,0xe4bd81,0,.427,-.42,.63,.066,.421);
   }
-  const kite=site(x,z,1.5,true);
+  const kite=i%3===0&&site(x,z,1.5,true);
   if(kite)actors.push(new KiteFlyer(crowd,campus,...kite,i));
+  const actions=[Reader,BasketballPlayer,Photographer,Guitarist,Exerciser];
   for(let k=0;k<4;k++){
-   const p=site(x,z,.82,false);
-   if(p)actors.push(new CampusBreak(crowd,campus,...p,k*1.8,k%2===0));
+   const a=k*2.4+i,d=6+3*k;
+   const Activity=actions[(i*3+k)%actions.length];
+   const p=site(x+d*Math.cos(a),z+d*Math.sin(a),1.1,k!==3&&Activity===Exerciser);
+   if(!p)continue;
+   actors.push(k===3?new CampusBreak(crowd,campus,...p,a,i%2===0):new Activity(crowd,campus,...p,a+pi));
   }
   for(const type of ['bird','bird','bird','cat','dog','squirrel']){
    const p=site(x,z,.36,type==='squirrel');
    if(p)actors.push(new CampusAnimal(crowd,campus,...p,type));
   }
+ }
+ const arena=Umuttepe.destinations.find(b=>b.id==='amfi');
+ for(const [i,[x,z,angle]] of arena.audience.entries()){
+  actors.push(new CampusBreak(crowd,campus,x,z,angle,i%2===0,true));
  }
  return actors;
 }

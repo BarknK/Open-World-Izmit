@@ -5,6 +5,16 @@ const {once}=require('node:events');
 const {createServer,playerLimit}=require('./server');
 const {transitAt,vehicleAtTime,stepBus}=require('./world');
 
+test('Sparse traffic serves each scheduled leg without deadlocking',()=>{
+ const Traffic=require('./traffic-server');
+ const sim=new Traffic(),seen=new Set(),away=[{zone:'campus',x:-1000,z:-1000}];
+ for(let i=0;i<6000;i++){
+  sim.step(.05,away);
+  for(const slot of sim.ring)if(slot.p)seen.add(slot.p.trip);
+ }
+ for(const slot of sim.ring)for(const trip of slot.trips)assert(seen.has(trip),'missed trip '+trip.id);
+});
+
 test('Passenger motion samples interpolate speed and take the short turn across north',()=>{
  const first={at:5,x:10,z:20,angle:Math.PI-.1,speed:5};
  const last={at:5.2,x:11,z:21,angle:-Math.PI+.1,speed:9};
@@ -84,18 +94,26 @@ test('Capacity reserve, state sharing, rides, timeout and static allowlist',asyn
  const other=snapshot.players.find(p=>p.id===a.id);
  assert.equal(other.x,15);assert.equal(other.car,true);
  assert.equal(other.token,undefined);
- assert.equal(snapshot.traffic.ring.length,24);
+ assert.equal(snapshot.traffic.ring.length,16);
  const passenger=(id,body=pose)=>send(id,body,'/api/sync',{ride:a.id}).then(r=>r.json());
  assert((await passenger(b.token)).denied);
  const next={...pose,x:16};
- for(const peer of joins.slice(1,4))assert.equal((await passenger(peer.token,next)).ride,a.id);
+ for(const [i,peer] of joins.slice(1,4).entries()){
+  const response=await passenger(peer.token,next);
+  assert.equal(response.ride,a.id);assert.equal(response.seat,i+1);
+ }
  assert((await passenger(joins[4].token,next)).denied);
+ await send(joins[2].token,next);
+ assert.equal((await passenger(joins[4].token,next)).seat,2);
+ const seats=(await (await send(joins[5].token)).json()).players.filter(p=>p.riding===a.id);
+ assert.deepEqual(seats.map(p=>p.seat),[1,3,2]);
  time+=100;
  const hit={id:5,x:21,z:-8,dx:2.5,dz:0};
- await send(a.token,{...pose,car:true,x:21,speed:8},'/api/sync',{hits:[hit]});
+ await send(a.token,{...pose,car:true,x:21,speed:8},'/api/sync',{hits:[hit,{id:402,x:22,z:-8,dx:1,dz:0},{id:403,x:221,z:-8,dx:1,dz:0}]});
  const view=await passenger(b.token,next);
  assert.equal(view.players.find(p=>p.id===b.id).x,21);
  assert.equal(view.hits[0].dx,2.5);
+ assert.deepEqual(view.hits.map(h=>h.id),[5,402]);
  assert.notDeepEqual(view.traffic.ring,snapshot.traffic.ring);
  const observer=await (await send(joins[5].token)).json();
  assert.deepEqual(view.hits,observer.hits);
@@ -105,7 +123,11 @@ test('Capacity reserve, state sharing, rides, timeout and static allowlist',asyn
  assert.equal((await send(a.token)).status,401);
  assert.equal((await (await send(null)).json()).id,a.id);
  time+=16000;
- assert.equal((await (await send(null)).json()).players.length,1);
+ const late=await (await send(null)).json();
+ assert.equal(late.players.length,1);
+ assert.deepEqual(late.hits.map(h=>h.id),[402]);
+ time+=5000;
+ assert.deepEqual((await (await send(late.token)).json()).hits,[]);
 });
 test('Region changes isolate motion and traffic, preserve chat and send removals',async t=>{
  let time=100;

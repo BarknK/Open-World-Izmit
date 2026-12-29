@@ -122,7 +122,7 @@ body:not(.touch-ui) footer{left:57%;font-size:12px;gap:12px}
  --thumb-y:calc(var(--base) + clamp(56px,23dvh,195px));
 }
 .touch-ui nav #touchCamera{display:flex}
-.touch-ui:is(.driving,.riding,.travelling) nav #touchCamera{display:none}
+.touch-ui.travelling nav #touchCamera{display:none}
 .touch-ui :is(#run,#boost){
  display:flex;position:fixed;right:var(--thumb-x);bottom:var(--thumb-y);box-shadow:none;
  width:46px;height:46px;font-size:12px;font-weight:600;text-shadow:0 1px 3px #05212a;

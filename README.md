@@ -1,6 +1,8 @@
 # İzmit ve Umuttepe
 
-İzmit Çarşı ve Umuttepe Kampüsü’nde çevrim içi gezinti oyunu. WebGL destekli bir tarayıcı ve çalışan bir oyun sunucusu gerekir.
+İzmit Çarşı ve Umuttepe Kampüsü’nde gezinti oyunu. WebGL destekli bir tarayıcı gerekir.
+
+Çevrim içi oyun için sunucunun adresini açıp oyuncu adını gir. Sohbet, ortak sinema yayını ve başka oyuncuların araçlarına binme sunucu bağlantısı gerektirir.
 
 ## A Kapısı açık hava sineması
 
@@ -55,7 +57,7 @@ Sağ üstteki ayar düğmesinden grafik kalitesini, gölgeleri, görüş mesafes
 
 İzmit ve Umuttepe aynı sunucudaki ayrı bölgelerdir. İsim listesi ve sohbet ortaktır. PC'de sohbet sol altta, mini harita sağ alttadır. Mobilde sol üstteki çevrim içi sayısına dokunarak isim listesini açıp kapatabilirsin. Harita simgesiyle büyük haritayı açabilirsin. Baş üstü mesajları aynı bölgede yakındaki oyuncularda 7 saniye görünür. Sunucu son 50 mesajı bellekte tutar.
 
-Bölge geçişleri için `regions.js`, şehir kurulumu için `city.js`, arayüz için `hud.js` ve `hud.css` de dağıtıma dahil edilmelidir. Sistem doğrudan dosya açılarak çalışmaz. Tüm oyun dosyalarını aynı dizinde tut. Yerel yük testi için yalnızca kendi bilgisayarında `node bench.cjs` çalıştırabilirsin.
+Bölge geçişleri için `regions.js`, şehir kurulumu için `city.js`, arayüz için `hud.js` ve `hud.css` de dağıtıma dahil edilmelidir. Tüm oyun dosyalarını aynı dizinde tut. Yerel yük testi için yalnızca kendi bilgisayarında `node bench.cjs` çalıştırabilirsin.
 
 ## Kontroller
 
@@ -68,12 +70,17 @@ Telefon ve tablette sol alt alana dokunup parmağını kaydırarak yürü veya a
 | Oyun alanına tıkla | Fareyle bak. Esc ile imleci bırak. Q ve E ile de dönebilirsin |
 | V | Kampüste araca bin veya in |
 | G | Duran başka bir araca yolcu olarak bin veya in |
+| C | Kamera değiştir. Araçta kendi koltuğundan bak veya dış kameraya geç |
 | Boşluk | Fren |
 | M | Bulunduğun bölgenin haritasını aç veya kapat |
 | Enter veya T | Sohbeti aç. Enter ile gönder, Esc ile yazmayı bırak |
 | R | Yakındaki nesneyle etkileşim veya otobüse binme |
 | P | Müzik |
 | F | Tam ekrana geç veya çık |
+
+Araçta bir sürücü ve üç yolcu için ayrı koltuklar var. Bir yolcu inince diğer yolcular yerlerinde kalır. Telefonda üst sıradaki kamera simgesiyle araç içini görebilirsin. Görüntüyü sürükleyerek etrafına bakabilirsin.
+
+Umuttepe’de dört araç ringlerde, en fazla on iki araç da diğer yollarda sırayla hareket eder. Yan yol seferleri arasında kısa aralar vardır. Haritada yolları veya engelleri değiştirirsen `REBUILD_TRAFFIC_PLAN=1` ortam değişkeniyle `node game.test.js` çalıştırarak `traffic-plan.js` dosyasını yenileyebilirsin. Sunucu ve istemci aynı güzergâh dosyasını kullanır.
 
 Kampüs haritasında yatay mesafeler kaynak verinin %72’sidir. 33 peronu A Kapısı’nın dışındadır. Asfalt ve çimen aynı hız ayarını kullanır. Araç bir NPC’ye temas ettiğinde hızını korur. Açık alan varsa NPC 2–3 metre ötede oturur halde yere iner, ayağa kalkıp rotasına döner. Bina, duvar, araç ve diğer oyuncu çarpışmaları ayrı işlenir.
 

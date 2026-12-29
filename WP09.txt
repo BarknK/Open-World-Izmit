@@ -43,7 +43,13 @@ Görsel güncelleme
   Kütüphane: https://www.google.com/maps/search/Kocaeli+Üniversitesi+Merkez+Kütüphanesi
   Mühendislik: https://www.google.com/maps/search/Kocaeli+Üniversitesi+Umuttepe+Mühendislik+Fakültesi
   B Kapısı ve duvar: https://www.google.com/maps/search/Kocaeli+Üniversitesi+Umuttepe+Yerleşkesi+B+Kapısı
-• OSM bina tabanları ve DEM korunur. Diğer cepheler, A Kapısı çevresindeki duvar ve duvarların devamı yaklaşık modellenmiştir. Banklar, bitkiler ve yaya hareketleri simülasyon için yerleştirilmiştir.
+  KOÜ Store ve hastane yolu için uydu referansı https://www.google.com/maps/@40.82388,29.92031,19z/data=!3m1!1e3
+  Üniversiteli Pazarı fotoğrafları https://www.google.com/maps/search/Kocaeli+Üniversitesi+Üniversiteli+Pazarı
+  KOÜ Store'un konumu https://www.kocaeligazetesi.com.tr/haber/1432713/universite-pazari-hazir
+  Çatı, saçak ve basamaklar fotoğraflara göre yaklaşık modellenmiştir. Mağaza vitrini, ürünler ve duvar hattı temsilidir.
+  B–C arası bulvar, yurtların arka cepheleri ve kapılar için uydu referansı https://www.google.com/maps/@40.82270,29.92742,19z/data=!3m1!1e3
+• B–C arasındaki duvar, bulvar tarafındaki yapılarla iç yol arasından geçecek şekilde yaklaşık çizilmiştir. Bermuda Joker Kafe cephesi oyun ölçeğinde kaldırım boşluğu için geri çekilmiştir. B ve C kapılarında geçişlerin üstü kapalıdır.
+• Bina tabanları ve yükseklikler OSM ve DEM kaynaklarından uyarlanmıştır. Diğer cepheler, A Kapısı çevresindeki duvar ve duvarların devamı yaklaşık modellenmiştir. Banklar, bitkiler ve yaya hareketleri simülasyon için yerleştirilmiştir.
 
 Kampüste sürüş ve yeni çevre detayları
 • V veya “Araca bin” en yakın uygun yolda sürüşü başlatır. W ve S gaz ve geri vites, A ve D direksiyon, Boşluk fren, V araçtan inme işlevini görür. Dokunmatik ekranda çubuğu ve Fren düğmesini kullan. H ile hedef işaretleyebilirsin. Hızlı seyahat yaya moduna döndürür.
@@ -53,11 +59,34 @@ Kampüste sürüş ve yeni çevre detayları
 Ortak dünya güncellemesi
 • Güncel yayın ve kapasite ayarları README.md dosyasında. Sunucu bağlantısı otomatik kurulur. Kampüste G ile yolcu olarak binebilir, W ve Shift ile hızlanabilirsin. Çimen ve asfalt aynı sürüş ayarlarını kullanır.
 
-Kapı çevresindeki dükkânlar
-• Tabelalar, bina cepheleri ve dış oturma alanları oyun için üç boyutlu modellendi. Şube kayıtları yerleşime referans oldu. Dükkan parselleri, boyutları ve cephe ayrıntıları yaklaşık.
-  Espressolab 512 https://espressolab.com/en/corporate/stores/kocaeli-umuttepe
-  Burger King 512A https://yandex.com.tr/maps/org/burger_king/66434400934/
-  Osmanlı Kahvecisi 526 A/1 https://yandex.com.tr/maps/org/bayramefendi_osmanli_kahvecisi/114139209625/
-  Komagene 534/4 https://yandex.com.tr/maps/org/komagene/166546544676/
-  Bereket Döner https://yerelatlas.com.tr/kocaeli/fast-food/komagene-kocaeli-universitesi-umuttepe
-  Coffee Chefs ve Ada Cafe https://menuburada.com/restoranlar/kocaeli-umuttepe-restoranlari
+A ve B kapıları çevresindeki dükkânlar
+• OpenStreetMap yapı izleri ve işletme kayıtları, uydu görünümü ve cadde fotoğraflarıyla karşılaştırıldı. 22 vitrin için oyun içinde ayrı arama ve varış noktaları var. Cephe ölçüleri, kat yükseklikleri, tabela tasarımları ve kaldırım payları yaklaşık. Görüntüler farklı tarihlerden. İşletmelerin bugünkü durumu ve kapı sırası garanti edilmez.
+• Fatma Seher B Blok ve Üniversite Rezidans. Ana cephede Helvacı Yakub, Komagene ve Baydem Market görünüyor. Ada Cafe konumu harita kaydına göre yan cephede yorumlandı.
+  https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.82402,29.92384&heading=20
+  https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.8238,29.92482&heading=324
+• B Kapısı karşısındaki cami, Akademi Üniversite, inşaat alanı ve Hope Stop büfesi.
+  https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.82363,29.92631&heading=14
+  https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.82346,29.9264&heading=6
+• 512 numaralı tuğla yapıda Cajun Corner, Burger King ve Espressolab. Nevada Coffee için konum harita kaydından, teras yapısı yaklaşık. Avlu Residence adı mevcut OSM oyun verisinden korundu.
+  https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.82326,29.92737&heading=8
+  https://espressolab.com/en/corporate/stores/kocaeli-umuttepe
+  https://www.google.com/maps/@40.82342,29.9281,20z/data=!3m1!1e3
+• Güney kaldırımındaki eczane, market ve kırtasiyeler için yerel OSM kayıtları da kullanıldı. Bazı tabelalar ağaçlar nedeniyle tam okunmuyor.
+  https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.82292,29.9281&heading=194
+  https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.82314,29.9272&heading=196
+• Bereket Döner ve Coffee Chefs eski modelde A Kapısı'ndaydı. Harita adresleri C Kapısı tarafında göründüğünden bu sıraya dahil edilmedi.
+  https://www.google.com/maps/search/Bereket+Döner+Umuttepe+İzmit
+  https://www.google.com/maps/search/Coffee+Chefs+Cafe+Bistro+Umuttepe+İzmit
+• Google Maps görüntüleri oyuna eklenmedi. Tüm bina ve tabela çizimleri yerel kodla üretilir.
+
+Gazi Süleyman Paşa Erkek Öğrenci Yurdu ve B Kapısı bağlantısı
+• Yurt ve köprü oyundaki yaklaşık modellerdir. Giriş, arkada açığa çıkan katlar, kırık açılı kanatlar ve kubbemsi çatı, uydu ve cadde görüntüleriyle karşılaştırıldı. Yapının içi modellenmedi.
+• Yerel Copernicus yükseklik ızgarası, cami yanındaki iniş, iki viraj, yurt önü otoparkı ve alt avlu için düzenlendi. Oyun ölçeğinde kuzey merdiveninin altından yurt girişine kadar yaklaşık 23 m alçalma var. Bunlar ölçüm veya navigasyon verisi değildir.
+• Kampüs tarafındaki yaya yaklaşımı ile araç yolu ayrı yüksekliklerde çalışıyor. Asansör girişinde R veya ekrandaki işlem düğmesiyle katlar arasında geçiş yapılır. Kabin yolculuğu anlık. Yürüyen merdiven şeritleri karakteri hareket ettirir.
+  Yurt ve arka yollar https://www.google.com/maps/@40.82535,29.92735,19z/data=!3m1!1e3
+  Yurt önü https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.82504,29.9273&heading=12
+  İniş https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.8242,29.92625&heading=22
+  Yokuş https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.82468,29.9265&heading=200
+  Üst geçit https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.82343,29.92647&heading=282
+  Kocaeli Büyükşehir Belediyesi https://www.kocaeli.bel.tr/haber/umuttepe-yerleskesi-b-kapisinda-yuruyen-merdiven-bakima-alindi-43293.html
+  Köprü ve kampüs kotu https://www.kocaelimeydan.com/sehit-polis-serdar-gokbayrak-ust-gecidi-hizmete-giriyor

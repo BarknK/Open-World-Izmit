@@ -5,9 +5,10 @@ const Online=(()=>{
  const peers=new Map(),materials=new Map();
  const palette=[0x188c98,0xcf5834,0x805aca,0x327935,0xc08028,0x316acc,0xc34370];
  const color=id=>palette[(id-1)%palette.length];
+ let mySeat=0;
  let session=null,notice,rideButton,ride=null,wanted=null,snapshot=null;
- let startGame,gameStarted=false,rosterKey='';
- let clockOffset=null,warningUntil=0,playerName='',passengerHeading=null,rideHintAt=0,carDelay=.19;
+ let startGame,gameStarted=false,offline=false,rosterKey='';
+ let clockOffset=null,noticeTimer,playerName='',passengerHeading=null,rideHintAt=0,carDelay=.19;
  const transitSamples=[],chatQueue=[];
  let chatSince=0,presenceSince=0,chatSequence=0;
  const chatOpen=()=>!$('worldChatForm').hidden;
@@ -131,7 +132,7 @@ const Online=(()=>{
  }
  function candidate(){
   if(!active()||!campusActive||journey||ride||wanted||campusScene.userData.drive.driving)return;
-  return nearby().filter(p=>p.car&&Math.abs(p.speed)<1.5&&Math.hypot(p.x-pos.x,p.z-pos.z)<4.7)
+  return nearby().filter(p=>p.car&&Math.abs(p.y-pos.y)<2&&Math.abs(p.speed)<1.5&&Math.hypot(p.x-pos.x,p.z-pos.z)<4.7)
    .sort((a,b)=>Math.hypot(a.x-pos.x,a.z-pos.z)-Math.hypot(b.x-pos.x,b.z-pos.z))[0];
  }
  function mount(){
@@ -143,8 +144,9 @@ const Online=(()=>{
   wanted=null;
   if(!ride)return;
   const driver=peers.get(ride)?.current?.zone==='campus'?peers.get(ride).current:null;
-  ride=null;passengerHeading=null;document.body.classList.remove('riding');resetMovementInput();
+  ride=null;mySeat=0;passengerHeading=null;document.body.classList.remove('riding');resetMovementInput();
   const drive=campusScene.userData.drive;
+  drive.resetCamera();
   const x=driver?.x??pos.x,z=driver?.z??pos.z,a=driver?.angle??yaw;
   let exit;
   for(const r of [2.25,3.25,4.5,6])for(let i=0;i<12&&!exit;i++){
@@ -167,8 +169,7 @@ const Online=(()=>{
   if(passengerHeading===null)passengerHeading=heading;
   const delta=heading-passengerHeading;
   passengerHeading+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-12*dt));
-  yaw=passengerHeading+pi;
-  campusScene.userData.drive.camera(p.renderSpeed);
+  campusScene.userData.drive.camera(p.renderSpeed,p.vehicle,mySeat,passengerHeading,dt);
  }
  function rideUI(){
   const target=candidate();
@@ -183,12 +184,12 @@ const Online=(()=>{
   const car=!!drive?.driving;
   const a=car?drive.heading:player.root.rotation.y;
   return {zone:journey?'bus':campusActive?'campus':'city',floor:campusActive?-1:floorIndex,
-   speed:car?drive.speed:0,x:pos.x,y:pos.y,z:pos.z,angle:Math.atan2(Math.sin(a),Math.cos(a)),car};
+   steer:car?drive.steer:0,brake:car&&drive.braking,speed:car?drive.speed:0,x:pos.x,y:pos.y,z:pos.z,angle:Math.atan2(Math.sin(a),Math.cos(a)),car};
  }
  function avatar(id,name){
   const root=new T.Group();
-  const human=person(true,null,root,root),vehicle=car(id,root,root,color(id));
-  for(const obj of [human.root,vehicle.root])obj.traverse(m=>{
+  const human=person(true,null,root,root),vehicle=null;
+  for(const obj of [human.root])obj.traverse(m=>{
    if(!m.isMesh)return;
    const c=m.userData.tint===0x147777?color(id):m.userData.tint;
    if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));
@@ -209,6 +210,7 @@ const Online=(()=>{
  }
  function removePeer(p){
   hide(p);
+  if(p.vehicle)MotorCar.dispose(p.vehicle.root);
   p.tag?.material.map.dispose();
   p.tag?.material.dispose();
   peers.delete(p.id);
@@ -247,13 +249,24 @@ const Online=(()=>{
    current.current=state;
   }
   if(wanted&&data.ride===wanted&&campusActive&&!campusScene.userData.drive.driving){
+   mySeat=data.seat||1;
    if(ride!==wanted){
+    campusScene.userData.drive.resetCamera();
     ride=wanted;passengerHeading=null;
     player.root.visible=false;player.shadow.visible=false;
     document.body.classList.add('riding');
    }
   }else if(data.denied||ride&&!data.ride){
    dismount();message('Sürücü ayrıldı, araç hareket etti veya boş koltuk kalmadı.');
+  }
+  cabins.clear();
+  if(campusActive){
+   const assign=(id,index,who)=>{
+    if(!cabins.has(id))cabins.set(id,[color(id)]);
+    cabins.get(id)[index]=color(who);
+   };
+   if(ride)assign(ride,mySeat,data.id);
+   for(const s of nearby())if(s.riding&&s.seat)assign(s.riding,s.seat,s.id);
   }
   if(campusActive&&campusScene.userData.drive.driving){
    const passengers=nearby().filter(p=>p.riding===data.id).length;
@@ -262,7 +275,6 @@ const Online=(()=>{
   }
   if(data.roster)syncRoster(data.roster,data.id);
   $('worldChat').hidden=false;
-  if(performance.now()>warningUntil)notice.hidden=true;
  }
  function syncRoster(players,ownId){
   const list=players.slice().sort((a,b)=>Number(b.id===ownId)-Number(a.id===ownId)||a.id-b.id);
@@ -303,6 +315,11 @@ const Online=(()=>{
   if(!active())return [];
   return Array.from(peers.values(),p=>p.current).filter(s=>s?.zone==='campus');
  }
+ // Seat indices come from the driver’s room, including our own omitted delta.
+ const cabins=new Map();
+ function occupants(id=session?.id){
+  return cabins.get(id)||[id?color(id):0x147777];
+ }
  function update(dt,t){
   if(!session)return;
   if(performance.now()>=rideHintAt){rideUI();rideHintAt=performance.now()+90;}
@@ -315,28 +332,33 @@ const Online=(()=>{
    }
    if(!p.root){const saved=seed;Object.assign(p,avatar(p.id,p.name));seed=saved;}
    const parent=campusActive?campusScene:scene;
-   const snap=p.root.parent!==parent||p.vehicle.root.visible!==s.car;
+   const snap=p.root.parent!==parent||!!p.vehicle?.root.visible!==s.car;
+   if(s.car&&!p.vehicle)p.vehicle=MotorCar.make(p.root,color(p.id));
    if(p.root.parent!==parent)parent.add(p.root);
    const {human,vehicle,tag}=p;
    human.root.visible=human.shadow.visible=!s.car;
-   vehicle.root.visible=vehicle.shadow.visible=s.car;
+   if(vehicle)vehicle.root.visible=vehicle.shadow.visible=s.car;
    const obj=s.car?vehicle.root:human.root,q=obj.position;
    if(s.car){
     const motion=World.vehicleAtTime(p.vehicleSamples,sampleAt)||s;
     p.renderSpeed=snap?motion.speed:T.MathUtils.damp(p.renderSpeed,motion.speed,15,dt);
     campusScene.userData.drive.place(vehicle,motion.x,motion.z,motion.angle);
     for(const {joint} of vehicle.wheels)joint.rotation.x+=p.renderSpeed*dt/.345;
+    vehicle.steer=T.MathUtils.damp(vehicle.steer||0,s.steer||0,12,dt);
+    vehicle.controls(vehicle.steer,p.renderSpeed,s.brake);
+    vehicle.occupy(occupants(p.id),ride===p.id&&campusScene.userData.drive.inside?mySeat:-1);
    }else{
     const dist=Math.hypot(s.x-q.x,s.z-q.z);
     const k=snap||dist>8?1:1-Math.exp(-14*dt);
     q.x+=(s.x-q.x)*k;q.z+=(s.z-q.z)*k;
-    q.y=campusActive?Umuttepe.alt(q.x,q.z):s.y;
+    const deck=campusActive?Umuttepe.bridge.surface(q.x,q.z):undefined;
+    q.y=campusActive?(deck!==undefined&&Math.abs(deck-s.y)<1.3?deck:Umuttepe.alt(q.x,q.z)):s.y;
     const a=s.angle-obj.rotation.y;
     obj.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*k;
     pose(human,Math.min(6,dist*10),dt,t);
    }
    tag.position.set(q.x,q.y+2.56,q.z);
-   tag.visible=Math.hypot(me.x-q.x,me.z-q.z)<60;
+   tag.visible=ride!==p.id&&Math.hypot(me.x-q.x,me.z-q.z)<60;
   }
  }
  function dots(c,x,z,scale,rotation=0,radius=126){
@@ -375,14 +397,18 @@ const Online=(()=>{
   }
   c.restore();
  }
- function message(text){warningUntil=performance.now()+3000;notice.textContent=text;notice.hidden=false;}
+ function message(text){
+  clearTimeout(noticeTimer);
+  notice.textContent=text;notice.hidden=false;
+  noticeTimer=setTimeout(()=>{notice.hidden=true;},3000);
+ }
  function release(token){
   if(token)fetch('/api/leave',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({token}),keepalive:true}).catch(()=>{});
  }
  let regionEpoch=0;
  function leaveRegion(){
-  dismount();regionEpoch++;snapshot=null;queued.clear();transitSamples.length=0;
+  dismount();cabins.clear();regionEpoch++;snapshot=null;queued.clear();transitSamples.length=0;
   if(session)session.ack=null;
   for(const p of peers.values())removePeer(p);
   clearBubbles();
@@ -390,7 +416,7 @@ const Online=(()=>{
  }
  function disconnect(){
   Cinema.reset();
-  dismount();snapshot=null;clockOffset=null;queued.clear();transitSamples.length=0;rideButton.hidden=true;
+  dismount();cabins.clear();snapshot=null;clockOffset=null;queued.clear();transitSamples.length=0;rideButton.hidden=true;
   clearChat();$('worldChat').hidden=true;$('playerRoster').hidden=true;rosterKey='';
   closeChat();$('rosterToggle').setAttribute('aria-expanded','false');
   if(session){clearTimeout(session.timer);release(session.token);session=null;}
@@ -468,13 +494,22 @@ const Online=(()=>{
   rideButton.onclick=()=>{rideButton.blur();mount();};
   if(typeof location==='undefined'){start();return;}
   $('connectionGate').addEventListener('cancel',e=>e.preventDefault());
-  if(!/^https?:$/.test(location.protocol)){
-   $('connectionLink').hidden=false;
-   waitForConnection('Bu oyun bir sunucu bağlantısı gerektiriyor.');
-   return;
-  }
+  const file=location.protocol==='file:';
+  const dialog=$('joinGame'),input=$('playerName');
+  dialog.addEventListener('keydown',e=>{
+   if(!dialog.open||session||gameStarted||e.repeat||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||
+      e.key.toLowerCase()!=='o'||e.target===input||document.activeElement===input)return;
+   e.preventDefault();
+   e.stopPropagation();
+   offline=true;
+   dialog.close();
+   $('cinemaForm').hidden=true;
+   document.querySelector('.cinemaKeys').hidden=true;
+   document.querySelector('.cinemaNote').textContent='Ortak YouTube yayını çevrim içi modda kullanılabilir.';
+   resumeGame();
+  });
   function join(){
-   if(!playerName||session)return;
+   if(file||offline||!playerName||session)return;
    waitForConnection('Sunucuya bağlanılıyor…');
    session={token:null,errors:0};
    poll(session);
@@ -482,10 +517,11 @@ const Online=(()=>{
   window.addEventListener('pagehide',disconnect);
   window.addEventListener('resize',followPreview);
   window.addEventListener('pageshow',e=>{if(e.persisted)join();});
-  const dialog=$('joinGame'),input=$('playerName');
   dialog.addEventListener('cancel',e=>e.preventDefault());
   $('joinForm').onsubmit=e=>{
    e.preventDefault();
+   if(offline)return;
+   if(file){$('connectionLink').hidden=false;$('connectionLink').focus();return;}
    const name=input.value.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/gu,' ').trim();
    if(!name){input.setCustomValidity('Oyuncu adı gir.');input.reportValidity();return;}
    playerName=name;
@@ -494,7 +530,7 @@ const Online=(()=>{
   };
   input.oninput=()=>input.setCustomValidity('');
   dialog.showModal();
-  if(!touchHardware?.matches)input.focus();
+  $('joinTitle').focus();
  }
- return {init,message,refresh,bubbles,leaveRegion,closeChat,canPlay:()=>typeof location==='undefined'||active(),nearby,update,dots,offset,clock,traffic,transit,openChat,chatOpen,impact,active,mount,dismount,follow,riding:()=>!!ride};
+ return {init,message,refresh,occupants,bubbles,leaveRegion,closeChat,canPlay:()=>typeof location==='undefined'||offline||active(),nearby,update,dots,offset,clock,traffic,transit,openChat,chatOpen,impact,active,mount,dismount,follow,riding:()=>!!ride};
 })();

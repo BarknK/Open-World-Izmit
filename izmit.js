@@ -558,7 +558,7 @@ function cart(z) {
   block(-4.3,z,1.2,2.15,2.4);
 }
 const clothes=[0xefaa48,0x488187,0x48729c,0xa94831,0x72568a,0xd9857c,0x305344,0xffebc2,0x984959];
-function person(hero=false,teacher=null,parent=moving,shadowParent=scene) {
+function person(hero=false,teacher=null,parent=moving,shadowParent=scene,inCar=false) {
   const root = group(parent);
   const body = group(root);
   const shirt = teacher?.color??(hero?0x147777:pick(clothes));
@@ -621,7 +621,7 @@ function person(hero=false,teacher=null,parent=moving,shadowParent=scene) {
     soft(head,0x5d3927,0,.149,-.268,.137,.039,.018);
     oval(head,hat,0,.358,0,.055,.039,.055);
   }
-  if(hero || (!teacher&&!long && rand()<.24)){
+  if(!inCar&&(hero || (!teacher&&!long && rand()<.24))){
     const bag=hero?0xc15b2a:pick([0x2b423d,0x947756,0x263446]);
     for(const side of [-1,1]) soft(body,0x553827,side*.168,1.262,0,.07,.426,.43);
     soft(body,bag,0,1.113,-.238,.449,.542,.237);
@@ -631,9 +631,9 @@ function person(hero=false,teacher=null,parent=moving,shadowParent=scene) {
     soft(body,0x774120,0,1.264,-.378,.064,.03,.012);
     soft(body,0x216367,0,1.412,-.061,.495,.117,.39);
   }
-  const shadow=shade(shadowParent,0,0,1.08,.86);
+  const shadow=inCar?null:shade(shadowParent,0,0,1.08,.86);
   const phase=rand(0,tau);
-  return {root,body,limbs,shadow,phase,basePhase:phase};
+  return {root,body,head,limbs,shadow,phase,basePhase:phase};
 }
 function pose(person,speed,dt,t) {
   const {root,body,limbs,shadow}=person;
@@ -774,7 +774,7 @@ function environmentHint(){if(!$('action').hidden)return;const o=environmentTarg
 function openEnvironment(o){HUD.pauseInput();$('environmentTitle').textContent=o.name;$('environmentBody').textContent=o.body;$('environmentClose').textContent=o.type==='bench'?'Kalk':'Kapat';$('environmentDialog').showModal();}
 function cityInteract(){
   if(bus33.boarded||document.querySelector('dialog[open]'))return;
-  if(campusActive){if(campusScene.userData.drive.driving||Online.riding())return;if(TransitWP07.near(pos))beginTransit('campus');else {const o=environmentTarget();if(o)openEnvironment(o);}return;}
+  if(campusActive){if(campusScene.userData.drive.driving||Online.riding())return;if(Umuttepe.bridge.ride(pos,Umuttepe.alt)){resetMovementInput();yaw=Umuttepe.bridge.angle+pi;pitch=.1;return;}if(TransitWP07.near(pos))beginTransit('campus');else {const o=environmentTarget();if(o)openEnvironment(o);}return;}
   if(!board33()){updateAction();if(!$('action').hidden)interact();else {const o=environmentTarget();if(o)openEnvironment(o);}}
 }
 
@@ -923,7 +923,9 @@ $('music').onclick=()=>{
   else song.pause();
 };
 function toggleCamera(){
-  if(campusActive&&(campusScene.userData.drive.driving||Online.riding()))return;
+  if(campusActive&&(campusScene.userData.drive.driving||Online.riding())){
+    campusScene.userData.drive.toggleCamera();return;
+  }
   if(journey)return;
   if(floorIndex>=0)return;
   firstPerson=!firstPerson;
@@ -1138,9 +1140,11 @@ function control(dt,t) {
   const dx=(right*Math.cos(yaw)-forward*Math.sin(yaw))*amount;
   const dz=(-right*Math.sin(yaw)-forward*Math.cos(yaw))*amount;
   const lastX=pos.x,lastZ=pos.z;
-  if(allowed(pos.x+dx,pos.z)) pos.x+=dx;
-  if(allowed(pos.x,pos.z+dz)) pos.z+=dz;
-  pos.y=campusActive?Umuttepe.alt(pos.x,pos.z):floorIndex>=0?floorIndex*storey:elevation(pos.x,pos.z);
+  if(!campusActive||!Umuttepe.bridge.move(pos,dx,dz,dt,Umuttepe.alt,Umuttepe.allowed)){
+    if(allowed(pos.x+dx,pos.z))pos.x+=dx;
+    if(allowed(pos.x,pos.z+dz))pos.z+=dz;
+    pos.y=campusActive?Umuttepe.alt(pos.x,pos.z):floorIndex>=0?floorIndex*storey:elevation(pos.x,pos.z);
+  }
   const actual=Math.hypot(pos.x-lastX,pos.z-lastZ)/Math.max(.001,dt);
   if(dx||dz) {
     const angle=Math.atan2(dx,dz)-player.root.rotation.y;
@@ -1242,34 +1246,9 @@ function createCampusScene(){
  const previousSeed=seed;seed=824789;
  const campus=Umuttepe.create(T);
  const crowd=group(campus);
- const routes=campus.userData.walkingRoutes;
- const walkers=[];
- const starts=[Umuttepe.stop,Umuttepe.last,...Umuttepe.buildings.filter(b=>
-  /üniversite|fakülte|kütüphane|kapısı|kongre|rektör|sosyal|mediko/i.test(b.n))];
- for(const [anchorIndex,anchor] of starts.entries()){
-  const [x,z]=anchor.go;
-  const candidates=[];
-  for(const route of routes){
-   let nearest=Infinity,initial=0;
-   for(let i=0;i<route.length;i++){
-    const distance=Math.hypot(x-route[i][0],z-route[i][1]);
-    if(distance<nearest){nearest=distance;initial=i;}
-   }
-   if(nearest<45)candidates.push({route,nearest,initial});
-  }
-  candidates.sort((a,b)=>a.nearest-b.nearest);
-  const count=anchorIndex<2?11:/Teknoloji|Kütüphane|Yemekhane|Rektör|A Kapısı|Kongre/.test(anchor.n)?10:4;
-  for(let i=0;i<count&&candidates.length;i++){
-   const {route,initial}=candidates[i%Math.min(candidates.length,4)];
-   const point=(initial+3+i*5)%route.length;
-   const model=person(false,null,crowd,campus);
-   model.root.scale.setScalar(rand(.86,1.03));
-   const [px,pz]=route[point];
-   model.root.position.set(px,Umuttepe.alt(px,pz),pz);
-   walkers.push(new CampusPedestrian(model,route,point,i%2?1:-1,rand(1.08,1.72)));
-  }
- }
+ const walkers=campusWalkers(campus,crowd);
  const life=campusLife(campus,crowd);
+ const crossers=Array.from({length:6},(_,i)=>new BridgeWalker(person(false,null,crowd,campus),Umuttepe.bridge,i));
  const actors=walkers.concat(life);
  const drive=campus.userData.drive=new CampusDrive(campus,crowd,actors.filter(a=>a.model));
  const update=batch(crowd,true,campus);
@@ -1285,6 +1264,8 @@ function createCampusScene(){
   }
   campus.userData.updateSurface(pos);
   drive.animate(dt);
+  if(Math.abs(pos.x-Umuttepe.bridge.head[0])<165&&Math.abs(pos.z-Umuttepe.bridge.head[1])<165)
+   for(const student of crossers)student.update(dt,t);
   for(const actor of actors){
    const p=(actor.model?.root||actor.root).position;
    if(drive.recover(actor,dt))continue;
@@ -1314,13 +1295,13 @@ function campusMove(b){
  Online.dismount();campusScene.userData.drive.reset();
  let [x,z]=b.go;
  if(b===Umuttepe.stop)x+=Online.offset();
- if(b.door&&!b.shop)for(const extra of [18,14,10,8,6,4,2]){
+ if(b.door&&!b.shop&&!b.store&&!b.nearEntrance)for(const extra of [18,14,10,8,6,4,2]){
   const a=x+extra*b.door[3],d=z+extra*b.door[4];
   if(Array.from({length:extra*2},(_,i)=>Umuttepe.allowed(x+(a-x)*(i+1)/(extra*2),z+(d-z)*(i+1)/(extra*2))).every(Boolean)){
    x=a;z=d;break;
   }
  }
- if(b.door&&!b.shop&&!firstPerson){
+ if(b.door&&!b.shop&&!b.store&&!firstPerson&&!b.nearEntrance){
   const [,a,c,nx,nz]=b.door;
   const side=Math.min(5.7,Math.hypot(x-a,z-c)*.31);
   for(const d of [side,-side,side*.6,-side*.6]){
@@ -1330,7 +1311,27 @@ function campusMove(b){
  }
  pos.set(x,Umuttepe.alt(x,z),z);
  yaw=b.door?Math.atan2(b.door[3],b.door[4]):b.k==='poi'?Math.atan2(x-b.c[0],z-b.c[1]):b===Umuttepe.stop?-2.21:-.52;
- pitch=b.door?(/Kapısı/.test(b.n)?-.035:-.17):firstPerson?-.055:.125;player.root.rotation.y=pi+yaw;
+ pitch=b.door?(/Kapısı/.test(b.n)?-.035:-.17):firstPerson?-.055:.125;
+ if(b.nearEntrance)pitch=b.id===298540231?-.14:.018;
+ if(b.id==='amfi'){yaw=b.view;pitch=.035;}
+ if(b.k==='bridge'){
+  pos.y=Umuttepe.bridge.deck;yaw=Umuttepe.bridge.angle;pitch=.12;
+ }
+ if(b.shop)pitch=firstPerson?-.28:-.29;
+ if(b.store){
+  const [,a,c]=b.door;
+  yaw=Math.atan2(x-a,z-c);
+  pitch=firstPerson?-.19:.015;
+ }
+ if(b.k==='stairs'){yaw=Math.atan2(-13.02,-14.55);pitch=.29;}
+ if(b.entries||b.block){
+  const [,a,c]=b.door;
+  // Frame the entrance above the avatar, including approaches on sloping ground.
+  const distance=Math.hypot(x-a,z-c);
+  if(firstPerson)yaw=Math.atan2(x-a,z-c);
+  pitch=clamp(Math.atan2(pos.y+1.6-Umuttepe.alt(a,c)-4.7,distance),-.58,.08);
+ }
+ player.root.rotation.y=pi+yaw;
  resetMovementInput();$('action').hidden=true;Umuttepe.clear();
 }
 $('go33').onclick=()=>{
@@ -1375,11 +1376,16 @@ function render(now){
     const drive=campusScene.userData.drive;
     if(Online.riding())Online.follow(dt);
     else if(!paused){if(drive.driving)drive.step(dt);else control(dt,time);}
+    drive.button.style.visibility=!drive.driving&&!Online.riding()&&Umuttepe.bridge.on(pos)?'hidden':'';
     campusScene.userData.updateCrowd(dt,worldTime);
     const action=$('action');
     action.hidden=!TransitWP07.near(pos)||drive.driving||Online.riding();
     busAction(!action.hidden);
-    if(action.hidden&&!drive.driving&&!Online.riding())environmentHint();
+    if(action.hidden&&!drive.driving&&!Online.riding()){
+      const lift=Umuttepe.bridge.elevator(pos);
+      if(lift){action.hidden=false;action.textContent='R · '+lift;}
+      else environmentHint();
+    }
     Umuttepe.draw(map,pos,yaw);
     Cinema.beforeRender();
     Cinema.draw();

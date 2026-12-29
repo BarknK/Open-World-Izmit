@@ -126,6 +126,6 @@ const World=(()=>{
    return {x:x+(b-x)*q,z:z+(c-z)*q,angle:Math.atan2(b-x,c-z)+(reverse?Math.PI:0),speed:progress>=length?0:speed};
   };
  }
- return {rings,scale,wrap,tram,transitAt,vehicleAtTime,stepBus,path,box,carBox,gap,touchesCircle,blockedByCar};
+ return {firstPole:400,poleLifetime:20,rings,scale,wrap,tram,transitAt,vehicleAtTime,stepBus,path,box,carBox,gap,touchesCircle,blockedByCar};
 })();
 if(typeof module!=='undefined')module.exports=World;

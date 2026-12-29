@@ -137,7 +137,7 @@ body.driving footer{display:none}
 #playerNames li::before{content:"";display:inline-block;width:.52em;height:.52em;border-radius:50%;margin-right:7px;background:var(--player-color,#a1ded7)}
 #playerNames li[aria-current=true]{font-weight:700}
 #netMessage{position:fixed;left:50%;top:12px;transform:translateX(-50%);max-width:min(360px,70vw);border-radius:10px;padding:8px 11px;font-size:12px;z-index:2}
-#connectionLink{color:#ffdb9d}
+#connectionLink{display:block;text-align:center;margin-top:16px;color:#ffdb9d}
 #joinForm,#worldChatForm{display:flex;gap:8px;flex-wrap:wrap}
 #joinForm label{flex-basis:100%}
 #joinForm input,#worldChatForm input{min-width:0;flex:1;color:#eff9f5;background:#061f29;border:1px solid #ffffff50;border-radius:10px;padding:10px 12px;font:inherit;touch-action:auto}
@@ -215,11 +215,11 @@ body.driving footer{display:none}
   <input id="playerName" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="go" required>
   <button type="submit">Oyuna başla</button>
  </form>
+ <a id="connectionLink" href="https://ban-ban-sos.onrender.com/" hidden>Çevrim içi oyunu aç</a>
 </dialog>
 <dialog id="connectionGate" aria-labelledby="connectionTitle">
  <h2 id="connectionTitle">Sunucu bağlantısı</h2>
  <p id="connectionStatus" role="status"></p>
- <a id="connectionLink" href="https://ban-ban-sos.onrender.com/" hidden>Çevrim içi oyunu aç</a>
 </dialog>
 <div id="leftHud">
 <aside id="playerRoster" aria-label="Oyuncular" hidden>
@@ -244,13 +244,13 @@ body.driving footer{display:none}
 <button id="ride" hidden>G · Yolcu ol</button>
 <button id="drive" title="W/S gaz ve geri vites, A/D direksiyon, Boşluk fren, Shift hızlan">V  ·  Araca bin</button>
 <output id="speed" class="glass">0 km/sa</output>
-<div id="drivingGuide" class="glass">W / S　Gaz ve geri vites　 ·　 A / D　Direksiyon　 ·　 Shift　Hızlan　 ·　 Boşluk　Fren　 ·　 M　Harita</div>
+<div id="drivingGuide" class="glass">W / S　Gaz ve geri vites　 ·　 A / D　Direksiyon　 ·　 Shift　Hızlan　 ·　 Boşluk　Fren　 ·　 C　Kamera　 ·　 M　Harita</div>
 <dialog id="campusPlan" aria-labelledby="planTitle">
 <button autofocus id="kouClose" class="close" aria-label="Kapat">×</button>
 <small>KOCAELİ ÜNİVERSİTESİ • %72 ÖLÇEK</small>
 <h2 id="planTitle">Umuttepe</h2>
 <div class="kouGrid">
-<div><canvas id="kouAtlas" width="1200" height="960" aria-label="Yerleşke haritası"></canvas>
+<div><canvas id="kouAtlas" width="1320" height="960" aria-label="Yerleşke haritası"></canvas>
 <div class="legend">🔵 Konumun　🟠 Seçili yer　·　Kesikli çizgi kuş uçuşu mesafeyi gösterir. Eş yükselti aralığı 10 m.</div></div>
 <div class="directory">
 <input type="search" id="kouSearch" aria-label="Bina veya durak ara" placeholder="Fakülte, kütüphane, peron…" autocomplete="off">
@@ -315,9 +315,15 @@ body.driving footer{display:none}
 <script data-src="umuttepe-dem.js"></script>
 <script data-src="umuttepe-trees.js"></script>
 <script src="world.js"></script>
+<script data-src="faculties.js"></script>
 <script data-src="campus-detail.js"></script>
+<script data-src="campus-traffic.js"></script>
+<script data-src="traffic-plan.js"></script>
+<script data-src="campus-car.js"></script>
 <script data-src="campus-life.js"></script>
 <script data-src="campus-shops.js"></script>
+<script data-src="campus-north.js"></script>
+<script data-src="campus-square.js"></script>
 <script data-src="campus.js"></script>
 <script src="transit.js"></script>
 <script src="environment.js"></script>

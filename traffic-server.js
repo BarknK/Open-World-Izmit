@@ -2,13 +2,12 @@
 const T=require('./three.min.js');
 const map=require('./umuttepe-osm.js');
 const World=require('./world.js');
-const curves=World.rings(T,map);
+const CampusTraffic=require('./campus-traffic.js');
+const plan=require('./traffic-plan.js');
 const round=n=>Math.round(n*1000)/1000;
 class Traffic {
  constructor(){
-  this.ring=curves.flatMap((curve,k)=>Array.from({length:12},(_,i)=>({
-   curve,length:curve.getLength(),d:curve.getLength()*(i+.42*k)/12,v:7.4+.6*k
-  })));
+  this.ring=CampusTraffic.build(T,World,map,plan);
   this.city=Array.from({length:19},(_,i)=>20-i*31);
   this.trams=[0,21];
   this.bus={z:2,phase:'approach',wait:0,speed:0};
@@ -16,20 +15,14 @@ class Traffic {
  step(dt,players){
   const campus=players.filter(p=>p.zone==='campus'&&!p.riding);
   const city=players.filter(p=>p.zone==='city'&&p.floor===-1);
-  if(campus.length)for(const v of this.ring){
-   const {curve,length}=v;
-   if(this.ring.some(o=>o!==v&&o.curve===curve&&World.wrap(o.d-v.d,length)<6.4))continue;
-   const d=(v.d+dt*v.v)%length,p=curve.getPointAt(d/length),a=curve.getTangentAt(d/length);
-   const blocked=campus.some(o=>{
-    const x=o.x-p.x,z=o.z-p.z,f=x*a.x+z*a.z;
-    if(f>0&&f<(o.car?5.6:3.1)&&Math.abs(x*a.z-z*a.x)<(o.car?2.05:1.36))return true;
-    if(!o.car||x*x+z*z>25)return false;
-    const old=curve.getPointAt(v.d/length),dir=curve.getTangentAt(v.d/length);
-    return World.blockedByCar(World.carBox(p.x,p.z,Math.atan2(a.x,a.z)),
-      World.carBox(o.x,o.z,o.angle),World.carBox(old.x,old.z,Math.atan2(dir.x,dir.z)));
-   });
-   if(!blocked)v.d=d;
-  }
+  if(campus.length)CampusTraffic.advance(this.ring,dt,(p,old)=>campus.some(o=>{
+   const x=o.x-p.x,z=o.z-p.z,f=x*p.dir.x+z*p.dir.z;
+   if(x*x+z*z>36)return false;
+   if(!old||old.trip!==p.trip)return x*x+z*z<25;
+   if(f>0&&f<(o.car?5.6:3.1)&&Math.abs(x*p.dir.z-z*p.dir.x)<(o.car?2.05:1.36))return true;
+   return o.car&&World.blockedByCar(World.carBox(p.x,p.z,p.angle),
+    World.carBox(o.x,o.z,o.angle),World.carBox(old.x,old.z,old.angle));
+  }));
   if(!city.length)return;
   for(let i=0;i<2;i++){
    const time=(this.trams[i]+dt)%50,z=World.tram(time,i?1:-1);
