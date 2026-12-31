@@ -126,6 +126,15 @@ const World=(()=>{
    return {x:x+(b-x)*q,z:z+(c-z)*q,angle:Math.atan2(b-x,c-z)+(reverse?Math.PI:0),speed:progress>=length?0:speed};
   };
  }
- return {firstPole:400,poleLifetime:20,rings,scale,wrap,tram,transitAt,vehicleAtTime,stepBus,path,box,carBox,gap,touchesCircle,blockedByCar};
+ const zones=['city','seka','campus','bus'];
+ function driveArea({zone,floor}){
+  return floor===-1&&(zone==='campus'||zone==='seka')?zone:null;
+ }
+ function hasTraffic(zone){return zone==='city'||zone==='campus';}
+ const amphitheatre={x:290,z:350,axis:-2.28};
+ function nearCinema({x,z}){
+  return Math.hypot(x-amphitheatre.x*scale,z-amphitheatre.z*scale)<=46;
+ }
+ return {zones,hasTraffic,driveArea,amphitheatre,nearCinema,firstPole:400,poleLifetime:20,rings,scale,wrap,tram,transitAt,vehicleAtTime,stepBus,path,box,carBox,gap,touchesCircle,blockedByCar};
 })();
 if(typeof module!=='undefined')module.exports=World;

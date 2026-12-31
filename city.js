@@ -1,10 +1,9 @@
 'use strict';
-// Build from the same seed on every visit, including the avatar's original random draws.
-function createCity(){
-  seed=citySeed;
+// Both coastal regions use the same lighting, but never the same scene.
+function createCoastalScene(){
   scene=new T.Scene();
   lastShadow.set(Infinity,0,Infinity);
-  scene.background = new T.Color(0x91cff6);
+  daylightSky(scene);
   scene.fog = new T.FogExp2(0xc6dfe5,.017);
   scene.add(new T.HemisphereLight(0xfff9ed,0xc4c6da,1.75));
   sun= new T.DirectionalLight(0xffe2ac,2.16);
@@ -14,6 +13,10 @@ function createCity(){
   sun.shadow.mapSize.set(shadowSize,shadowSize);
   sun.shadow.bias = -.00022;
   sun.shadow.normalBias = .035;
+}
+function createCity(){
+  seed=citySeed;
+  createCoastalScene();
   town= group(scene);
   ground(pavement,59.5,183,183/8,40);
   ground(road,9,5.4,1,50,.009);
@@ -127,13 +130,23 @@ function createCity(){
   }
   cyclists=Array.from({length:6},(_,i)=>cyclist(i));
   classCast();
+  scene.userData.akcaray=Akcaray.create(moving,trams);
   updateActors=batch(moving,true);
   scene.remove(moving);
   EnvironmentWP08.create(T,scene,'city',shops);
+  // Keep only the 2D footprints for the destination preview while the city is unloaded.
+  if(!cityAtlas)cityAtlas={
+   blocks:coastBlocks.map(({x,z,w,d})=>({x,z,w,d})),
+   shops:shops.map(({x,z,w,name})=>({x,z,w,name}))
+  };
   return scene;
 }
-function releaseCity(){
+function releaseCoastalScene(){
   obstacleCells.clear();
+  water=moving=sun=updateActors=scene=null;
+}
+function releaseCity(){
+  releaseCoastalScene();
   for(const list of [shops,schoolPeople,coastBlocks,boats,gulls,birds])list.length=0;
-  water=town=moving=sun=trams=walkers=cars=traffic=bus33Visual=cyclists=updateActors=scene=null;
+  town=trams=walkers=cars=traffic=bus33Visual=cyclists=null;
 }

@@ -21,17 +21,18 @@ function campusSquare(buildings,point){
  kiosk.go=front.at(0,5.8);
  buildings.push(kiosk);
 
- const center=point([282,342]),axis=-2.28;
+ const {x,z,axis}=World.amphitheatre,center=point([x,z]);
  for(const b of [library,bank,kiosk])b.nearEntrance=true;
- const arena={id:'amfi',n:'Açık Hava Amfisi',alias:'amfi tiyatro kolezyum mühendislik eğitim',
-  k:'poi',c:center,go:[center[0]-3*Math.sin(axis),center[1]-3*Math.cos(axis)],view:axis+Math.PI};
+ const arena={id:'amfi',n:'Açık Hava Amfisi',alias:'sinema tv amfi tiyatro kolezyum mühendislik eğitim',
+  k:'poi',c:center,go:[center[0]+13*Math.sin(axis),center[1]+13*Math.cos(axis)],view:axis};
  function reserve(x,z){
-  return Math.hypot(x-center[0],z-center[1])<16.5||
+  return Math.hypot(x-center[0],z-center[1])<21.5||
    Math.hypot(x-kiosk.c[0],z-kiosk.c[1])<7.2||
    Math.hypot(x-entry[0],z-entry[1])<11||Math.hypot(x-bank.go[0],z-bank.go[1])<9;
  }
- const inner=5.25,rows=9,depth=.97,rise=.36,outer=inner+rows*depth;
- const arc=1.33,segments=48,step=2*arc/segments;
+ const inner=8.4,rows=9,depth=1.24,rise=.36,outer=inner+rows*depth;
+ const arc=1.04,segments=48,step=2*arc/segments;
+ const panel=2*(outer+.04)*Math.tan(step/2)+.013;
  const aisle=j=>j===0||j===47||j===15||j===16||j===31||j===32;
  const polar=(r,a)=>[center[0]+r*Math.sin(axis+a),center[1]+r*Math.cos(axis+a)];
  function height(x,z,ground,level){
@@ -77,9 +78,9 @@ function campusSquare(buildings,point){
   }
   for(let i=0;i<72;i++){
    const a=i*Math.PI/36,b=a+Math.PI/36;
-   slab(0,3.74,a,b,0,-.10,0xd4b490,0xb39879);
-   slab(3.74,3.94,a,b,0,-.10,0xa25a39,0xb39879);
-   slab(3.94,inner,a,b,0,-.10,0xe1d5be,0xb39879);
+   slab(0,5.8,a,b,0,-.10,0xd4b490,0xb39879);
+   slab(5.8,6.03,a,b,0,-.10,0xa25a39,0xb39879);
+   slab(6.03,inner,a,b,0,-.10,0xe1d5be,0xb39879);
   }
   for(let j=0;j<segments;j++){
    const a=-arc+j*step,b=a+step;
@@ -97,10 +98,10 @@ function campusSquare(buildings,point){
    // Keep the retaining wall solid at the back, with open access from the stage.
    const [x,z]=polar(outer+.04,(a+b)/2);
    const tangent=axis+(a+b)/2;
-   part(x,level+rows*rise/2-.08,z,.8,rows*rise+.3,.22,0x9e8269,tangent);
-   obstacle(x,z,.81,.22,tangent);
+   part(x,level+rows*rise/2-.08,z,panel,rows*rise+.3,.22,0x9e8269,tangent);
+   obstacle(x,z,panel,.22,tangent);
    if(j%2===0)part(x,level+rows*rise+.5,z,.065,1.04,.065,0x284744,tangent);
-   for(const h of [.5,.98])part(x,level+rows*rise+h,z,.805,.059,.055,0x284744,tangent);
+   for(const h of [.5,.98])part(x,level+rows*rise+h,z,panel,.059,.055,0x284744,tangent);
   }
   // Stepped end walls follow the outside aisles. Block entry through their vertical faces.
   for(const side of [-1,1]){
@@ -112,17 +113,37 @@ function campusSquare(buildings,point){
     const [px,pz]=polar(r,side*arc);
     part(px,y+.024,pz,.17,.083,depth/2+.005,0xf1e2c8,angle);
     if(j%3===0||j===17)part(px,y+.46,pz,.055,.96,.055,0x284744,angle);
-    for(const h of [.47,.93])part(px,y+h,pz,.057,.056,.526,0x284744,angle,undefined,-Math.atan(rise/depth));
+    for(const h of [.47,.93])part(px,y+h,pz,.057,.056,Math.hypot(depth,rise)/2+.02,0x284744,angle,undefined,-Math.atan(rise/depth));
     if(j<3)continue;
     const u=px+side*.66*Math.cos(angle),v=pz-side*.66*Math.sin(angle);
     part(u,level+.32,v,.86,.79+.15*Math.sin(j),.84,j%2?0x476d3d:0x6d8b42,angle,geometry.crown);
     if(j%2===0)part(u,level+.706,v,.25,.186,.25,0xebae68,angle,geometry.crown);
    }
   }
+  // Use the same row edges and angular divisions as the timber seat strips.
+  // The nearest two or three columns are sufficient even on the front row.
+  arena.findSeat=(x,z,others)=>{
+   const dx=x-center[0],dz=z-center[1],r=Math.hypot(dx,dz);
+   if(r<inner-.45||r>=outer)return null;
+   const a=Math.atan2(dx,dz)-axis;
+   const j=Math.floor((Math.atan2(Math.sin(a),Math.cos(a))+arc)/step);
+   if(j<0||j>=segments||aisle(j))return null;
+   let best=null,distance=1.32;
+   const row=Math.max(0,Math.floor((r-inner)/depth));
+   for(let i=row;i<=Math.min(rows-1,row+1);i++)for(let c=Math.max(1,j-3);c<=Math.min(segments-2,j+3);c++){
+    if(aisle(c))continue;
+    const [u,v]=polar(inner+i*depth+.25,-arc+(c+.5)*step);
+    const dist=Math.hypot(u-x,v-z);
+    if(dist>=distance||arena.audience.some(([a,b])=>Math.hypot(a-u,b-v)<.75)||
+       others.some(p=>p.sitting&&Math.hypot(p.x-u,p.z-v)<.75))continue;
+    distance=dist;best=[u,v];
+   }
+   return best;
+  };
   // Small groups of students face the centre from the front edge of the seats.
   arena.audience=[[1,7],[1,9],[3,23],[3,25],[6,12],[5,35],[5,37],[7,28]].map(([i,j])=>{
    const a=-arc+(j+.5)*step;
-   return [...polar(inner+i*depth+.25,a),axis+a+Math.PI];
+   return [...polar(inner+i*depth+.25,a),axis+Math.PI+Math.atan2((inner+i*depth)*Math.sin(a),8.65+(inner+i*depth)*Math.cos(a))];
   });
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));

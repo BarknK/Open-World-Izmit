@@ -3,7 +3,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('fs'),vm=require('vm'),THREE=require('./three.min.js'),fake=()=>{};
-const ctx=new Proxy({getImageData:()=>({data:[]}),createRadialGradient:()=>({addColorStop:fake}),createLinearGradient:()=>({addColorStop:fake})},{get:(t,k)=>t[k]??fake});
+const ctx=new Proxy({measureText:text=>({width:text.length*10}),getImageData:()=>({data:[]}),createRadialGradient:()=>({addColorStop:fake}),createLinearGradient:()=>({addColorStop:fake})},{get:(t,k)=>t[k]??fake});
 const el=()=>({firstElementChild:{style:{}},value:29,classList:{add:fake,remove:fake,toggle:fake},querySelector:()=>({}),play:()=>Promise.resolve(),append:fake,replaceChildren:fake,showModal:fake,close:fake,getContext:()=>ctx,addEventListener:fake,querySelectorAll:()=>[],setAttribute:fake,removeAttribute:fake,setPointerCapture:fake,hasPointerCapture:()=>false,getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),style:{}});
 function client(){
 const elements=new Map();
@@ -122,6 +122,12 @@ test('Peron, walls, car clearance, pedestrian recovery and return to city',()=>{
   }
   {
    const get=id=>Umuttepe.destinations.find(b=>b.id===id);
+   const ada=get('gate-shop-ada');
+   assert.equal(Umuttepe.destinations.filter(b=>b.shop==='ada').length,1);
+   for(let d=1.15;d<=3;d+=.2){
+    const [,a,c,u,v]=ada.door;
+    assert(Umuttepe.allowed(a+u*d,c+v*d),ada.n);
+   }
    const lib=get(298540231),hall=get(299033352);
    const [,x,z,nx,nz]=lib.door;
    assert((hall.c[0]-x)*nx+(hall.c[1]-z)*nz>0);
@@ -131,10 +137,18 @@ test('Peron, walls, car clearance, pedestrian recovery and return to city',()=>{
     for(let d=1.4;d<5;d+=.2)assert(Umuttepe.allowed(a+d*u,c+d*v),b.n);
    }
    const amfi=get('amfi'),[cx,cz]=amfi.c;
-   const angle=amfi.view-Math.PI-1.33/3;
+   const angle=amfi.view-1.04/3;
+   assert(!Cinema.near());
+   campusMove(amfi);
+   assert(Cinema.near());
+   const tv=campusScene.userData.cinema;
+   for(const radius of [9,13,19])for(const a of [-1,0,1]){
+    const seat=vec(cx+radius*Math.sin(amfi.view+a),0,cz+radius*Math.cos(amfi.view+a));
+    assert(seat.sub(tv.surface.position).dot(tv.normal)>10);
+   }
    const stage=Umuttepe.alt(cx,cz);
    let last=stage;
-   for(let i=0;i<137;i++){
+   for(let i=0;i<193;i++){
     const x=cx+Math.sin(angle)*i/10,z=cz+Math.cos(angle)*i/10;
     assert(Umuttepe.allowed(x,z),'amphitheatre aisle');
     const y=Umuttepe.alt(x,z);
@@ -303,7 +317,14 @@ test('Peron, walls, car clearance, pedestrian recovery and return to city',()=>{
    }
   }
   const gateShops=Umuttepe.destinations.filter(b=>b.shop);
-  assert.equal(gateShops.length,22);
+  assert.equal(gateShops.length,21);
+  assert(!Umuttepe.destinations.some(b=>b.n==='Cafe Park'||b.n==='Packet Burger'));
+  const law=Umuttepe.buildings.find(b=>b.id===298531522);
+  assert(law.door[4]<-.99&&law.go[1]<law.c[1]);
+  for(const name of ['Black No 1','Umut Cafe','Burger Schön','Meydan Kafe']){
+   const b=Umuttepe.destinations.find(b=>b.n===name);
+   assert(b&&Umuttepe.allowed(...b.go),name);
+  }
   assert.equal(new Set(gateShops.map(s=>s.id)).size,gateShops.length);
   for(const [id,names] of [[911231449,['helva','komagene','baydem']],[1149497090,['cajun','king','espresso']],['bridge-buffet',['hope','adiyaman']]]){
    const bays=gateShops.filter(s=>s.parent===id&&names.includes(s.shop)).sort((a,b)=>a.mid-b.mid);
@@ -322,6 +343,24 @@ test('Peron, walls, car clearance, pedestrian recovery and return to city',()=>{
   for(const wall of Umuttepe.walls)for(let i=1;i<wall.length;i++){
    const [x,z]=wall[i-1],[a,b]=wall[i];
    for(let k=0;k<=100;k++)assert(!Umuttepe.allowed(x+(a-x)*k/100,z+(b-z)*k/100));
+  }
+  for(const [,path,id] of Umuttepe.roads){
+   if(![905892155,905892156,48578103,228871591,505401265,911231443,'gazi-east','gazi-loop'].includes(id))continue;
+   const checkpoint=id===905892155||id===905892156;
+   for(let i=1;i<path.length;i++){
+    const [x,z]=path[i-1],[a,b]=path[i],angle=Math.atan2(a-x,b-z);
+    const dx=Math.sin(angle),dz=Math.cos(angle);
+    for(let d=0;d<Math.hypot(a-x,b-z);d+=.4){
+     const px=x+d*dx,pz=z+d*dz;
+     if(checkpoint){
+      if(Math.hypot(px+414.84*.72,pz-143.24*.72)>10)continue;
+      for(const v of [-1,0,1])assert(drive.clear(px+dz*v,pz-dx*v,angle),'blocked D lane '+id);
+     }else if(px>300*.72&&px<710*.72){
+      const slope=Math.abs(Umuttepe.alt(px+.5*dx,pz+.5*dz)-Umuttepe.alt(px-.5*dx,pz-.5*dz));
+      assert(slope<.205,'road grade '+id+' '+slope);
+     }
+    }
+   }
   }
   for(const gate of [59,67,368,379])for(let i=-4;i<=4;i++){
    assert(drive.clear(gate*Umuttepe.scale,(gate>100?87:-1)*Umuttepe.scale+i,0));
@@ -399,6 +438,36 @@ test('Peron, walls, car clearance, pedestrian recovery and return to city',()=>{
    assert(!drive.inside&&vehicle.seats[0].model.head.visible&&camera.fov===59);
   }
   const start=pos.clone(),a=drive.heading;
+  // The same stretch of boulevard at full boost, with several steering inputs.
+  {
+   const [x,z]=[394*.72,62.8*.72],angle=Math.atan2(95.73,26.77);
+   for(const steer of [0,.5,1,-1]){
+    drive.speed=34;drive.steer=drive.yawRate=0;drive.heading=angle;
+    pos.set(x,Umuttepe.alt(x,z),z);
+    joystick.x=steer;keys.add('KeyW');keys.add('ShiftLeft');
+    for(let i=0;i<12;i++)drive.step(.02);
+    assert(drive.speed>33);
+    assert(Math.abs(drive.yawRate+.68*steer)<.055,'analog steering at 122 km/h');
+   }
+   resetMovementInput();drive.yawRate=drive.steer=0;
+  }
+  {
+   const angle=Math.atan2(95.73,26.77);
+   const runTurn=(brake)=>{
+    const x=394*.72,z=62.8*.72;
+    pos.set(x,Umuttepe.alt(x,z),z);drive.heading=angle;drive.speed=23;
+    drive.steer=drive.slide=drive.yawRate=0;keys.clear();keys.add('KeyD');
+    if(brake)keys.add('Space');
+    for(let i=0;i<15;i++)drive.step(.02);
+    return Math.abs(drive.heading-angle);
+   };
+   const normal=runTurn(false),drift=runTurn(true);
+   assert(drift>normal*1.4&&drive.speed>15&&Math.abs(drive.slide)>.25);
+   resetMovementInput();
+   for(let i=0;i<10;i++)drive.step(.02);
+   assert(Math.abs(drive.slide)<.23);
+   drive.steer=drive.slide=drive.yawRate=0;
+  }
   function accelerate(boost){
    pos.copy(start);drive.heading=a;drive.speed=0;keys.clear();
    keys.add("KeyW");
@@ -420,11 +489,20 @@ test('Peron, walls, car clearance, pedestrian recovery and return to city',()=>{
   stick.onpointerdown({pointerId:1,clientX:50,clientY:16});
   $('boost').onpointerdown({pointerId:2});
   view.onpointerdown({pointerId:3,pointerType:'touch',clientX:300,clientY:250});
-  assert(joystick.y>.95&&touchBoost&&cameraPointers.size===1);
+  assert(joystick.y===0&&touchBoost&&cameraPointers.size===1);
+  stick.onpointermove({pointerId:1,clientX:70,clientY:0});
+  assert(joystick.x>.45&&joystick.x<.55&&joystick.y===0);
   $('boost').onpointercancel({pointerId:2});
-  assert(!touchBoost&&joystick.y>.95);
+  assert(!touchBoost&&joystick.y===0);
   $('run').onpointerdown({pointerId:4});
-  assert(running&&joystick.y>.95);
+  assert(running&&joystick.y===0);
+  pos.copy(start);drive.heading=a;drive.speed=2;
+  for(let i=0;i<4;i++)drive.step(.03);
+  assert.equal(drive.speed,0);
+  assert.equal($('run').textContent,'Geri');
+  for(let i=0;i<9;i++)drive.step(.03);
+  assert(drive.speed<0);
+  drive.reset();
   resetMovementInput();
   assert(!running&&!touchBoost&&joystick.y===0&&cameraPointers.size===0);
   // Floating touch control starts neutral, follows the first finger, and can move between gestures.
@@ -438,6 +516,7 @@ test('Peron, walls, car clearance, pedestrian recovery and return to city',()=>{
   assert.equal(stickOrigin.x,126);
   assert.equal(joystick.x,0);
   resetMovementInput();
+  drive.toggle();
   // The diagonal bench on the bend opposite Kampüs Mescit used to stop W
   // despite a visible gap between the kerb and the car.
   const mescitBench=[93.25157456278956,321.44231835775156];
@@ -519,4 +598,767 @@ test('Line 33 makes the trip in five seconds in both directions',()=>{
   assert.equal(route.elapsed,5);
   assert.equal(transit.info(route).p,1);
  }
+});
+
+test('City and SEKA unload each other, with all park stops, piers and hill reachable',()=>{
+ const context=client();
+ vm.runInContext(`
+  const city=scene;
+  assert.equal(Regions.current(),'city');
+  pos.set(146,0,56);
+  render(last+20);
+  assert(walkable(146,56)&&!walkable(146,58));
+  drawAtlas(true);
+  assert(!activeDrive()&&scene===city&&walkers.length&&trams.length);
+  const before=seed;
+  visit(6);
+  assert.equal(before,seed);
+  assert.equal(Regions.current(),'seka');
+  assert(!city.children.length&&scene!==city&&!walkers&&!trams&&!cars&&!traffic&&!bus33Visual);
+  assert(!shops.length&&!schoolPeople.length&&!boats.length&&!gulls.length);
+  assert(!walkable(146,56)&&!beginTransit('city'));
+  const parkScene=scene,parkDrive=activeDrive();
+  // The museum props and congress portal block movement at their bases only.
+  const {point,k:ratio}=SekaSpace;
+  const parkWalk=(u,v)=>walkable(...point(u,v));
+  for(const [u,v] of [[594,-105],[627,-105],[606,-110],[193.48,-80],[222,-73]])assert(!parkWalk(u,v));
+  for(const [u,v] of [[612,-105],[612,-110],[206,-80],[206,-73],[610,-114]])assert(parkWalk(u,v));
+  for(let i=0;i<32;i++){
+   const t=i*tau/32;
+   assert(parkWalk(600+3*Math.sin(t),-105+1.7*Math.cos(t)));
+  }
+  assert.equal(Sekapark.location(...point(600,-115)),'Kocaeli Bilim Merkezi');
+  assert.equal(Sekapark.location(...point(624,-115)),'SEKA Kâğıt Müzesi');
+  // Flood the source grid, checking the actual world collision map at each cell.
+  const encode=(x,z)=>Math.round(x/ratio)*2048+Math.round(z/ratio);
+  // Surface flood fill cannot change elevation. Traverse both flights and
+  // the full deck in each direction before adding an edge between stair feet.
+  const crossings=new Map(),transport=scene.userData.transport;
+  assert.equal(SekaTransit.bridges.length,5);
+  for(const [x,n,s,,dir] of SekaTransit.bridges)for(const [a,b] of [[n,s],[s,n]]){
+   const u=x+dir*13,foot=vec(SekaSpace.x(a),.03,SekaSpace.z(u));
+   const walk=(dx,dz,count)=>{
+    dx*=ratio;dz*=ratio;
+    for(let j=0;j<count;j++){
+     if(transport.move(foot,dx,dz))continue;
+     assert(walkable(foot.x+dx,foot.z+dz),'Blocked stair '+x);
+     foot.x+=dx;foot.z+=dz;
+    }
+   };
+   assert(walkable(foot.x,foot.z));
+   walk(0,dir*.1,130);
+   assert(foot.y>5&&transport.on(foot)&&parkDrive.area.noEntry(foot));
+   walk(Math.sign(b-a)*.1,0,Math.abs(b-a)*10);
+   assert(foot.y>5);
+   walk(0,-dir*.1,130);
+   assert(!transport.on(foot)&&foot.y===.03);
+   assert(foot.distanceTo(vec(SekaSpace.x(b),.03,SekaSpace.z(u)))<.001);
+   crossings.set(encode(...point(u,a)),encode(...point(u,b)));
+  }
+  const start=encode(pos.x,pos.z);
+  const connected=new Set([start]);
+  for(const cell of connected){
+   if(crossings.has(cell))connected.add(crossings.get(cell));
+   for(const offset of [1,-1,2048,-2048]){
+    const n=cell+offset,z=n%2048;
+    if(z>=56&&!connected.has(n)&&walkable(Math.floor(n/2048)*ratio,z*ratio))connected.add(n);
+   }
+  }
+  drawAtlas(true);
+  assert.equal(atlasPins.length,6+Sekapark.stops.length);
+  for(let i=0;i<Sekapark.stops.length;i++){
+   visit(i+6);
+   assert(connected.has(encode(pos.x,pos.z)),Sekapark.stops[i][2]);
+   assert(allowed(pos.x,pos.z));
+   render(last+17);
+  }
+  assert(connected.has(encode(...point(504,20))));
+  assert(!parkWalk(497,20));
+  assert(connected.has(encode(...point(279,-15))));
+  assert(elevation(...point(279,-15))>7);
+  assert(elevation(...point(279,-15))>elevation(...point(279,7)));
+  drawAtlas(false);
+  assert.equal(atlasPins.length,6);
+  assert(scene===parkScene&&activeDrive()===parkDrive);
+  visit(0);render(last+17);
+  assert(!parkScene.children.length&&!activeDrive()&&walkable(pos.x,pos.z));
+  assert(trams.length&&walkers.length&&shops.length&&Regions.current()==='city');
+  selectFloor(0);render(last+17);
+  assert(!activeDrive()&&floorIndex===0);
+  visit(8);render(last+17);
+  assert(floorIndex===-1&&Regions.current()==='seka'&&scene!==parkScene);
+  $('go33').onclick();render(last+17);
+  assert(Regions.current()==='city'&&pos.x===5.4&&pos.z===-46.3);
+  assert(!activeDrive()&&bus33Visual);
+ `,context);
+});
+
+
+test('Click enables mouse look without holding a button when pointer lock fails', async()=>{
+ const context=client();
+ await vm.runInContext(`(async()=>{
+  const mouse={pointerId:1,pointerType:'mouse',button:0,buttons:1,clientX:80,clientY:60};
+  const original=yaw;
+  view.requestPointerLock=()=>Promise.reject(new Error('denied'));
+  view.onpointerdown(mouse);
+  view.onpointerup(mouse);
+  await Promise.resolve();
+  view.onpointermove({...mouse,clientX:130,buttons:0});
+  assert(yaw<original);
+  const after=yaw;
+  HUD.unlock();
+  view.onpointermove({...mouse,clientX:210,buttons:0});
+  assert.equal(yaw,after);
+  document.pointerLockElement=view;
+  view.onpointerdown(mouse);
+  view.onpointermove({...mouse,clientX:175,buttons:0});
+  assert.equal(yaw,after);
+ })()`,context);
+});
+
+test('Akçaray boards only at open doors, supports both directions, transfers and cancellation',()=>{
+ vm.runInContext(`
+  visit(1);
+  const fevziye=scene.userData.akcaray;
+  render(last+20);
+  assert(!fevziye.platforms[1].open&&walkable(pos.x,pos.z));
+  cityInteract();
+  assert(!journey);
+  cityInteract();
+  const west=trams[1];
+  west.time=.7;render(last+20);
+  assert(!journey&&west.open===1);
+  assert(fevziye.platforms[1].open);
+  assert(fevziye.people.some(m=>m.root.visible));
+  const passenger=fevziye.people[2],waitX=passenger.root.position.x;
+  west.time=1.4;render(last+20);
+  assert(passenger.root.position.x<waitX);
+  west.time=2.04;render(last+20);
+  assert(!passenger.root.visible&&!passenger.shadow.visible);
+  west.time=3;render(last+20);
+  assert(passenger.root.visible&&passenger.root.position.x>52);
+  west.time=12;render(last+20);
+  cityInteract();
+  west.time=2;render(last+20);
+  assert(journey?.tram&&journey.index===4&&journey.dir===-1);
+  assert(!scene&&cabin&&Regions.current()==='bus');
+  assert(!finishTransit());
+  render(last+5200);
+  assert(journey.arrived&&!$('tramNext').hidden);
+  assert(finishTransit());
+  assert(Regions.current()==='seka'&&!journey&&!cabin&&allowed(pos.x,pos.z));
+  const service=scene.userData.transport,rail=scene.userData.akcaray;
+  for(const p of rail.platforms){
+   const x=p.x+p.nx*2.16,z=p.z+p.nz*2.16;
+   assert(walkable(x,z));
+   pos.set(x,.03,z);
+   const v=p.vehicles[0],arrival=v.schedule.arrivals[p.index]-v.offset;
+   for(const age of [-1,.8,2.3,4.2,5.5]){
+    service.update(arrival+age);rail.update(.016,arrival+age);
+    assert.equal(p.open,age>0&&age<5);
+    assert.equal(v.open,p.open?1:0);
+   }
+  }
+  for(const [u] of SekaTransit.stations){
+   const x=u+13.8,z=SekaTransit.stopZ(x);
+   for(let i=-30;i<=40;i++)assert(walkable(...SekaSpace.point(x,z+i/10)),'crossing '+u);
+   assert(!Sekapark.drivable(...SekaSpace.point(x,z)));
+  }
+  // Board at the first SEKA stop and continue to the city without loading
+  // intermediate maps or duplicating the cabin.
+  visit(26);render(last+20);
+  assert(rail.atPlatform()&&$('action').textContent.includes('İzmit Çarşı'));
+  const east=rail.platforms.find(p=>p.dir===1&&p.index===0);
+  pos.set(east.x+2.2,.03,east.z);
+  const v=east.vehicles[0],t0=v.schedule.arrivals[0]-v.offset+1;
+  service.update(t0);rail.update(.02,t0);
+  cityInteract();
+  assert(journey?.tram&&journey.dir===1);
+  const tramCabin=cabin;
+  for(let i=0;i<3;i++){
+   render(last+5100);
+   assert(journey.arrived&&journey.index===i);
+   $('tramNext').onclick();
+   assert(!journey.arrived&&cabin===tramCabin);
+  }
+  render(last+5200);
+  assert($('tramNext').hidden&&finishTransit());
+  assert(Regions.current()==='city'&&!journey&&!bus33.boarded&&allowed(pos.x,pos.z));
+  assert(!cabin&&scene.userData.akcaray);
+  render(last+20);
+ `,client());
+});
+
+test('SEKA projects its plan once at campus scale and preserves real vehicle dimensions and speed',()=>{
+ vm.runInContext(`{
+  visit(6);
+  const {point,east,south,k,scale}=SekaSpace;
+  const near=(a,b)=>assert(Math.abs(a-b)<.0005,a+' vs '+b);
+  near(scale,.72);near(scale,World.scale);
+  near(k,1.8);
+  const [x,z]=point(612,-132);
+  near(east(z),612);near(south(x),-132);
+  const [a,b]=point(1012,268);
+  near(a-x,720);near(z-b,720);
+  for(const [i,[u,v]] of Sekapark.stops.entries()){
+   const [x,z]=Sekapark.toWorld(i);
+   near(east(z),u);near(south(x),v);
+  }
+  // The main hall's rendered shell must match the actual collision record.
+  const hall=obstacleCells.get(cellAt(x,z)).find(o=>Math.abs(o.x-x)<.01&&Math.abs(o.z-z)<.01);
+  near(hall.d*2,78*k);near(hall.w*2,30*k);near(hall.h,10.25*k);
+  const transform=new T.Matrix4(),dimensions=new T.Vector3();
+  let match=false;
+  const batches=[];
+  scene.traverseVisible(m=>{if(m.isInstancedMesh)batches.push(m)});
+  for(const mesh of batches){
+   if(!mesh.isInstancedMesh||mesh.geometry!==cube)continue;
+   for(let j=0;j<mesh.count;j++){
+    mesh.getMatrixAt(j,transform);
+    const m=transform.elements;
+    if(Math.abs(m[12]-x)>.01||Math.abs(m[14]-z)>.01)continue;
+    dimensions.setFromMatrixScale(transform);
+    if(Math.abs(dimensions.x-hall.d*2)<.001&&Math.abs(dimensions.z-hall.w*2)<.001){
+     near(dimensions.y,hall.h);match=true;
+    }
+   }
+  }
+  assert(match);
+  const fleet=scene.userData.transport;
+  fleet.update(0);
+  const car=fleet.cars[0].root,first=car.position.clone();
+  near(car.scale.x,1);near(car.scale.z,1);
+  fleet.update(.01);
+  near(first.distanceTo(car.position),.088);
+  for(const train of [...fleet.trains,...fleet.trams]){
+   const parts=train.parts,gap=fleet.trams.includes(train)?7:13;
+   for(let i=1;i<parts.length;i++){
+    assert(Math.abs(parts[i-1].position.distanceTo(parts[i].position)-gap)<.13);
+   }
+  }
+ }`,client());
+});
+
+test('SEKA vehicles use a common clock, dwell on both tracks and clear the street and railway',()=>{
+ vm.runInContext(`
+  visit(6);
+  const transit=scene.userData.transport,drive=activeDrive();
+  assert.equal(drive.traffic,transit.cars);
+  assert(transit.parked>=20&&transit.cars.length>=10);
+  const snapshot=t=>{
+   transit.update(t);
+   return [...transit.cars.map(c=>c.root),...[...transit.trams,...transit.trains].flatMap(v=>v.parts)]
+    .map(root=>[...root.position.toArray(),root.rotation.y]);
+  };
+  const synced=snapshot(1723456789.43);
+  snapshot(1.2);
+  assert.deepEqual(snapshot(1723456789.43),synced);
+  const stops=[new Set(),new Set()],priorX=[-1,-1];
+  const reps=[transit.trams.find(v=>v.dir===-1),transit.trams.find(v=>v.dir===1)];
+  const bodies=[...new Set([...obstacleCells.values()].flat())];
+  const train=transit.trains[0].parts[2];
+  let travelled=0;
+  for(let i=0;i<Math.ceil(reps[0].schedule.total*10);i++){
+   transit.update(i*.1);
+   for(const dir of [-1,1]){
+    const root=transit.cars.find(c=>c.dir===dir).root,p=root.position;
+    const u=SekaSpace.east(p.z);
+    if(u>=-32&&u<=855){
+     assert(drive.clear(p.x,p.z,root.rotation.y),'road '+u);
+     assert(transit.carAt(p.x,p.z)&&drive.vehicleAt(p.x,p.z,root.rotation.y));
+    }
+   }
+   for(const [j,vehicle] of reps.entries()){
+    const x=SekaSpace.east(vehicle.parts[1].position.z);
+    if(x>=-35&&x<=858&&x===priorX[j])stops[j].add(Math.round(x));
+    priorX[j]=x;
+   }
+   for(const root of [train,reps[0].parts[1],reps[1].parts[1]]){
+    const p=root.position,x=SekaSpace.east(p.z);
+    if(x< -35||x>858)continue;
+    if(root===train)travelled++;
+    assert(!Sekapark.drivable(p.x,p.z));
+    const b=World.box(p.x,p.z,root===train?2.65:2.22,root===train?13:7,root.rotation.y);
+    for(const a of bodies){
+     if(Math.abs(p.x-a.x)>a.w+b.ex||Math.abs(p.z-a.z)>a.d+b.ez)continue;
+     assert(World.gap(b,World.box(a.x,a.z,a.w*2,a.d*2))>=0,'rail '+x);
+    }
+   }
+  }
+  for(const set of stops)assert.deepEqual([...set].sort((a,b)=>a-b),[70,232,402,705]);
+  assert(travelled>300);
+ `,client());
+});
+
+test('Sekapark car can start at all map stops and uses the shared driving controls',()=>{
+ const context=client();
+ vm.runInContext(`
+  for(let i=0;i<Sekapark.stops.length;i++){
+   visit(i+6);
+   toggleDrive();
+   const drive=activeDrive();
+   assert(drive.driving,Sekapark.stops[i][2]);
+   const start=pos.clone();
+   keys.add('KeyW');keys.add('ShiftLeft');
+   for(let j=0;j<24;j++)drive.step(.03);
+   assert(pos.distanceTo(start)>1,Sekapark.stops[i][2]);
+   toggleCamera();assert(drive.inside);
+   visit(i===Sekapark.stops.length-1?0:6);
+   assert(!drive.driving&&player.root.visible&&camera.fov===59);
+  }
+ `,context);
+});
+
+test('SEKA raised lawns, coastal paths and both curved piers match ground and collision geometry',()=>{
+ vm.runInContext(`
+  visit(6);
+  for(const [kind,pts] of sekaWays)if(kind==='road'){
+   for(let j=1;j<pts.length;j++){
+    const [u,v]=pts[j-1],[x,z]=pts[j];
+    for(let i=0;i<=10;i++)assert.equal(elevation(...SekaSpace.point(u+(x-u)*i/10,v+(z-v)*i/10)),.03);
+   }
+  }
+  for(const [u,v] of [[279,-15],[118,-35],[298,-54],[333,-36],[367,-24],[417,-29]])assert(elevation(...SekaSpace.point(u,v))>1);
+  for(const [x,z,r,a,span] of [[288.3,32,12,3.33,-2.46],[373.6,20.9,23.2,-.41,1.52]]){
+   for(let i=0;i<100;i++){
+    const u=x+r*Math.cos(a+span*i/100),v=z+r*Math.sin(a+span*i/100);
+    assert(walkable(...SekaSpace.point(u,v)));
+    if(i>10)assert(!Sekapark.drivable(...SekaSpace.point(u,v)));
+   }
+   assert(!walkable(...SekaSpace.point(x,z+3)));
+  }
+  assert(!walkable(...SekaSpace.point(372,6)));
+  assert(walkable(...SekaSpace.point(367,6)));
+ `,client());
+});
+
+test('SEKA activities keep stable IDs, sample unobstructed routes and recover after an impact',()=>{
+ vm.runInContext(`
+  visit(6);render(last+30);
+  const drive=activeDrive(),roles=new Set();
+  assert.equal(drive.people.length,80);
+  drive.people.forEach((a,i)=>{
+   assert.equal(a.netId,i);
+   if(a.activity)roles.add(a.activity.kind);
+   if(!a.track)return;
+   for(let n=0;n<600;n++){
+    const p=a.track(n*.2);
+    assert(walkable(p.x,p.z),'Blocked actor '+i);
+   }
+   const {x,z}=a.track(12.5);
+   a.track(40);
+   assert.equal(a.track(12.5).x,x);assert.equal(a.track(12.5).z,z);
+  });
+  for(const role of ['skate','fish','volley','football','tennis','basket','photo','run'])assert(roles.has(role));
+  const a=drive.people.find(a=>a.activity?.kind==='skate');
+  visit(16);Sekapark.update(.02,10);
+  assert(a.activity.item.visible);
+  const {x,z}=a.model.root.position;
+  a.fall={x,z,dx:1,dz:0,elapsed:0};
+  Sekapark.update(.05,10.05);
+  assert(!a.activity.item.visible);
+  for(let n=2;n<=72;n++)Sekapark.update(.05,10+.05*n);
+  assert(!a.fall&&a.activity.item.visible);
+  assert.equal(a.model.root.position.x,a.track(13.6).x);
+ `,client());
+});
+
+test('SEKA driving hides the walking instances and restores the walker after leaving the cabin',()=>{
+ vm.runInContext(`
+  visit(6);render(last+16);
+  const drive=activeDrive();
+  assert.equal(drive.people.length,80);
+  assert(!drive.vehicle);
+  toggleDrive();render(last+16);
+  const seat=drive.vehicle.seats[0];
+  assert(!player.root.visible&&!player.shadow.visible&&seat.mount.visible&&seat.model.head.visible);
+  // A visibility flag alone used to leave every part of the on-foot avatar in the GPU batch.
+  const count=()=>{
+   updateActors();
+   return scene.children.reduce((n,m)=>n+(m.isInstancedMesh?m.count:0),0);
+  };
+  const hidden=count();
+  player.root.visible=true;
+  assert(count()>hidden+10);
+  player.root.visible=false;
+  assert.equal(count(),hidden);
+  toggleCamera();render(last+16);
+  assert(!seat.model.head.visible&&!player.root.visible);
+  toggleDrive();render(last+16);
+  assert(!drive.driving&&player.root.visible&&player.shadow.visible&&!drive.vehicle.root.visible);
+  assert(walkable(pos.x,pos.z));
+  toggleCamera();toggleDrive();render(last+16);
+  assert(drive.inside&&!seat.model.head.visible);
+  toggleDrive();
+  assert(firstPerson&&player.root.visible&&!player.shadow.visible);
+ `,client());
+});
+
+test('SEKA real promenade walkers yield to impact, land, stand and smoothly rejoin the timed path',()=>{
+ vm.runInContext(`
+  visit(6);render(last+20);
+  const drive=activeDrive();
+  for(const sign of [1,-1]){
+   const actor=drive.people.find(a=>{
+    if(!a.promenade||a.cooldown>0)return false;
+    const {x,z}=a.model.root.position;
+    return walkable(x,z)&&[0,1,2,3,4,5].every(d=>drive.clear(x,z-d,0))&&
+      drive.pedestrianAt(x,z-2.3,0,1)===a;
+   });
+   assert(actor);
+   const p=actor.model.root.position;
+   drive.enter({x:p.x,z:p.z-2.55,angle:sign>0?0:pi});
+   drive.speed=sign*7;
+   render(last+50);
+   assert(actor.fall&&drive.speed*sign>6);
+   const {x,z}=actor.fall;
+   for(let i=0;i<13;i++)render(last+50);
+   assert(actor.model.body.position.y<-.6&&actor.model.limbs[0].leg.rotation.x<-1);
+   const distance=Math.hypot(p.x-x,p.z-z);
+   assert(distance>=2&&distance<=3&&walkable(p.x,p.z));
+   drive.reset();
+   for(let i=0;i<55;i++)render(last+50);
+   assert(!actor.fall&&actor.cooldown>0);
+   assert(actor.model.body.position.y>-.1);
+   const sample=actor.track(time);
+   assert(Math.hypot(sample.x-p.x,sample.z-p.z)<.001);
+  }
+ `,client());
+});
+
+test('Two game clients share seats, impact playback and dismount through the real sync endpoint',async t=>{
+ const {once}=require('node:events');
+ let now=10000;
+ // Scene construction in this test runs on the same thread as Node's load monitor.
+ const clients=[client(),client()];
+ for(const context of clients)vm.runInContext('visit(6)',context);
+ const server=require('./server').createServer(()=>now);
+ server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
+ const base='http://127.0.0.1:'+server.address().port;
+ async function connect(name){
+  const context=clients.shift(),run=code=>vm.runInContext(code,context);
+  let done;
+  Object.assign(context,{
+   location:{protocol:'http:'},URL,AbortSignal,performance:{now:()=>now},
+   fetch:(url,options)=>fetch(base+url,options),clearTimeout:fake,
+   setTimeout:(callback,delay)=>{if(delay===70||delay>=1500)done(delay);}
+  });
+  // Advance polls explicitly while retaining the game's request, delta and rendering logic.
+  async function poll(code='Online.refresh()'){
+   const ready=new Promise(resolve=>{done=resolve;});
+   run(code);
+   assert.equal(await ready,70,run("$('connectionStatus').textContent"));
+   await new Promise(resolve=>setImmediate(resolve));
+  }
+  run(`
+   const originalElement=document.createElement;
+   document.createElement=()=>{const e=originalElement();e.style.setProperty=()=>{};return e;};
+   $('joinTitle').focus=()=>{};
+   $('playerNames').parentElement={scrollTop:0};
+   $('worldChatLog').children=[];
+   Online.init(()=>{});
+   $('playerName').value='${name}';
+  `);
+  await poll("$('joinForm').onsubmit({preventDefault(){}})");
+  delete context.location;
+  return {run,poll};
+ }
+ const a=await connect('Ada'),b=await connect('Can');
+ for(const campus of [false,true]){
+  if(campus){
+   await a.poll('switchCampus()');await b.poll('switchCampus()');
+  }
+  a.run('toggleDrive();assert(activeDrive().driving)');
+  await a.poll();
+  const [x,y,z]=a.run('pos.toArray()');
+  b.run(`pos.set(${x+2.5},${y},${z})`);
+  await b.poll();
+  b.run('render(last+20);Online.mount()');
+  await b.poll();await a.poll();
+  b.run('render(last+20);assert(Online.riding()&&!player.root.visible);toggleCamera();render(last+20);assert(activeDrive().inside)');
+  a.run('render(last+20);assert(activeDrive().vehicle.seats[1].mount.visible)');
+  a.run(`{
+   const d=activeDrive(),p=d.people[0].model.root.position;
+   p.set(pos.x,pos.y,pos.z);d.speed=9;d.sit(d.people[0]);assert(d.people[0].fall);
+  }`);
+  await a.poll();await b.poll();
+  now+=750;
+  b.run('render(last+20);assert(activeDrive().people[0].model.body.position.y<-.6)');
+  b.run('Online.dismount();assert(!Online.riding()&&player.root.visible&&camera.fov===59)');
+  await b.poll();await a.poll();
+  a.run('render(last+20);assert(!activeDrive().vehicle.seats[1].mount.visible);leaveVehicle()');
+ }
+ // Exercise the host controls and the viewer through two actual sync loops.
+ for(const peer of [a,b])peer.run(`
+  campusMove(Umuttepe.destinations.find(place=>place.id==='amfi'));
+  window.location=globalThis.location={origin:'http://localhost'};
+  Cinema.init();delete globalThis.location;
+ `);
+ a.run("cityInteract();assert(Cinema.seated());$('cinemaURL').value='https://youtu.be/abcde123456'");
+ await a.poll("$('cinemaForm').onsubmit({preventDefault(){}})");
+ await b.poll();
+ b.run(`
+  render(last+20);assert(Online.nearby().some(s=>s.sitting));
+  Cinema.open();assert.match($('nowShowing').textContent,/Ada/);
+  assert($('cinemaTimeline').hidden);
+ `);
+ a.run("Cinema.open();assert(!$('cinemaTimeline').hidden)");
+ await a.poll("$('cinemaPause').onclick()");
+ await a.poll("$('cinemaNext').onclick()");
+ await b.poll();
+ b.run("Cinema.open();assert.match($('nowShowing').textContent,/Duraklatıldı/)");
+ assert.equal(b.run('Cinema.request().cinemaVersion'),a.run('Cinema.request().cinemaVersion'));
+ a.run("cityInteract();assert(!Cinema.seated())");
+ await a.poll("$('cinemaPause').onclick()");
+ await b.poll();
+ b.run("Cinema.open();assert.match($('nowShowing').textContent,/Yayında/);assert(!Online.nearby().some(s=>s.sitting))");
+ // The quick return from campus restores SEKA before the first network snapshot.
+ await a.poll('switchCampus()');await b.poll('switchCampus()');
+ for(const peer of [a,b])peer.run(`
+  assert(Regions.current()==='seka'&&activeDrive().people.length===80);
+  assert(activeDrive().people[0].fall);
+  render(last+20);
+ `);
+ await a.poll('visit(0)');
+ await b.poll();
+ a.run("toggleDrive();assert(!activeDrive()&&player.root.visible&&Online.traffic().city)");
+ b.run("assert(!Online.nearby().length&&!Online.traffic())");
+});
+
+test('SEKA place pins, lawn steps and upper-floor library stay accessible',()=>{
+ vm.runInContext(`
+  visit(6);render(last+24);
+  drawAtlas(true);
+  const start=Sekapark.firstPlace+6;
+  assert.equal(SekaPlaces.stops.length,11);
+  for(const [i,[u,v,name]] of SekaPlaces.stops.entries()){
+   const [x,y]=atlasPins[start+i];
+   const hit=atlasPins.findIndex(([a,b,w])=>w?Math.abs(x-a)<w&&Math.abs(y-b)<16:Math.hypot(a-x,b-y)<21);
+   assert.equal(hit,start+i,name);
+   visit(start+i);render(last+24);
+   assert.equal(Sekapark.location(pos.x,pos.z),name);
+   assert(allowed(pos.x,pos.z),name);
+  }
+  const door=pos.clone();
+  assert(!$('action').hidden&&$('action').textContent.includes('Kütüphane'));
+  cityInteract();render(last+24);
+  assert(SekaPlaces.inside(pos));
+  assert(SekaPlaces.cameraClear(camera.position.x,camera.position.z,camera.position.y));
+  assert.equal(activeDrive().button.style.visibility,'hidden');
+  toggleDrive();assert(!activeDrive().driving);
+  const before=pos.clone();
+  keys.add('KeyW');
+  for(let i=0;i<40;i++)render(last+25);
+  keys.clear();
+  assert(pos.x<before.x-2&&pos.y===SekaPlaces.floor);
+  assert(!allowed(pos.x,pos.z+3)); // reading table
+  assert(!allowed(pos.x-6,pos.z)); // north wall
+  cityInteract();render(last+24);
+  assert(pos.distanceTo(door)<.001&&allowed(pos.x,pos.z));
+  assert.equal(activeDrive().button.style.visibility,'');
+  const ray=new T.Raycaster(vec(),vec(0,-1,0),0,4);
+  scene.updateMatrixWorld(true);
+  const lawns=[];
+  scene.traverseVisible(m=>{if(m.geometry?.attributes.color&&m.material.vertexColors&&!m.isInstancedMesh)lawns.push(m)});
+  for(let j=0;j<6;j++){
+   const [x,z]=SekaSpace.point(130.17,-102+8.1+j*2.2);
+   const y=elevation(x,z);
+   assert(Math.abs(y-(.03+.27*(j+1)))<.001&&walkable(x,z));
+   ray.ray.origin.set(x,3,z);
+   assert(ray.intersectObjects(lawns,false).some(hit=>Math.abs(hit.point.y-y)<.001));
+  }
+  visit(start+10);cityInteract();assert(SekaPlaces.inside(pos));
+  visit(0);render(last+24);
+  assert.equal(Regions.current(),'city');
+  assert.equal(pos.y,elevation(pos.x,pos.z));
+ `,client());
+});
+
+test('SEKA facade doors, halls, experiment, KOBİS and east landing',()=>{
+ vm.runInContext(`
+  visit(6);render(last+16);drawAtlas(true);
+  const explore=scene.userData.explore;
+  const start=6+Sekapark.stops.length-SekaExplore.stops.length;
+  for(let i=0;i<4;i++){
+   const [x,y]=atlasPins[start+i];
+   assert.equal(atlasPins.findIndex(([u,v,r])=>r?Math.abs(u-x)<r&&Math.abs(v-y)<16:Math.hypot(u-x,v-y)<21),start+i);
+  }
+  for(const x of [595.125,602.625,625.125]){
+   // Empty portico in front of the actual entrance. Nothing blocks the columns' midpoint.
+   for(let j=0;j<=35;j++)assert(walkable(...SekaSpace.point(x,-112.3-j*.1)));
+   assert(!walkable(...SekaSpace.point(x,-116.4)));
+  }
+  for(let i=0;i<3;i++){
+   visit(start+i);render(last+20);
+   const outside=pos.clone();
+   assert(explore.hint(pos).includes('Gir'));
+   cityInteract();render(last+20);
+   const hall=explore.indoor(pos);
+   assert(hall&&hall.root.visible&&allowed(pos.x,pos.z));
+   assert(hall.cameraClear(camera.position.x,camera.position.z,camera.position.y));
+   toggleDrive();assert(!activeDrive().driving);
+   assert(!allowed(hall.cx+16,hall.cz));
+   if(i===1){
+    pos.set(hall.cx-2,hall.floor,hall.cz);
+    assert(allowed(pos.x,pos.z)&&explore.hint(pos).includes('döndür'));
+    cityInteract();render(last+34);assert(hall.experiment.wheel.rotation.z>0);
+    cityInteract();assert(!hall.experiment.spinning);pos.x=hall.cx+6;
+   }
+   cityInteract();render(last+20);
+   assert(pos.distanceTo(outside)<.001&&!hall.root.visible);
+   cityInteract();assert.equal(explore.indoor(pos),hall);
+   cityInteract();
+  }
+  visit(start+3);render(last+20);
+  cityInteract();assert(explore.riding);toggleDrive();assert(!activeDrive().driving);
+  const begin=pos.clone();
+  keys.add('KeyS');for(let n=0;n<12;n++)render(last+40);keys.clear();
+  assert(pos.distanceTo(begin)>2.9);
+  cityInteract();assert(!explore.riding);
+  visit(start+3);cityInteract();assert(explore.riding);visit(6);assert(!explore.riding);
+  for(let u=666;u<=690;u+=.25)assert(walkable(...SekaSpace.point(u,-2)),u);
+  assert(!walkable(...SekaSpace.point(679,2)));
+  assert(elevation(...SekaSpace.point(234,-22.5))<0);
+ `,client());
+});
+
+test('All three map tabs preview destinations and transfer only after selection',async()=>{
+ const context=client();
+ await vm.runInContext(`
+  const queueMicrotask=fn=>Promise.resolve().then(fn);
+  document.querySelectorAll=()=>[]; // campus data already installed by the test client
+  (async()=>{
+   for(const id of ['places','campusPlan']){
+    const d=$(id);
+    d.showModal=()=>{d.open=true};
+    d.close=()=>{d.open=false;queueMicrotask(()=>d.onclose?.())};
+   }
+   visit(6);render(last+20);
+   const park=scene,drive=$('drive').onclick;
+   showPlaces(true);await $('atlasCampus').onclick();
+   assert($('campusPlan').open&&!$('places').open&&scene===park);
+   assert.equal(Regions.current(),'seka');
+   assert(!Umuttepe&&!campusScene&&$('kouMark').hidden);
+   $('kouCity').onclick();await Promise.resolve();
+   assert($('places').open&&!$('campusPlan').open);
+   assert.equal($('atlasTitle').textContent,'İzmit Çarşı');
+   assert.equal($('drive').onclick,drive);
+   await $('atlasCampus').onclick();
+   $('kouGo').onclick();await Promise.resolve();render(last+20);
+   assert.equal(Regions.current(),'campus');
+   assert(!$('kouMark').hidden&&Umuttepe.allowed(pos.x,pos.z));
+   showPlaces(true);$('kouSeka').onclick();
+   assert.equal($('atlasTitle').textContent,'Sekapark');
+   assert.equal(Regions.current(),'campus');
+   visit(6);render(last+20);
+   assert.equal(Regions.current(),'seka');
+   assert(!Umuttepe&&allowed(pos.x,pos.z));
+  })()
+ `,context);
+ assert(!fs.readFileSync('izmit.html','utf8').includes('campusPreview'));
+});
+
+test('Amphitheatre seats, music and shared playback survive pauses, late entry and drift',async()=>{
+ const context=client(),run=code=>vm.runInContext(code,context);
+ run(`
+  switchCampus();
+  const amph=Umuttepe.destinations.find(b=>b.id==='amfi');
+  campusMove(amph);render(last+25);
+  assert.equal(song.volume,0);assert(song.muted);
+  assert.equal($('cinemaControls').hidden,false);
+  const tv=campusScene.userData.cinema;
+  pos.copy(tv.surface.position).addScaledVector(tv.normal,65);
+  assert(!Cinema.near());
+  camera.position.copy(pos);camera.lookAt(tv.surface.position);
+  Cinema.draw();assert(song.muted);assert($('cinemaControls').hidden);
+  camera.lookAt(pos.clone().add(tv.normal));Cinema.draw();assert(!song.muted);
+  campusMove(amph);render(last+25);
+  assert.match($('action').textContent,/Otur/);
+  const spot=Cinema.seat();
+  assert(spot&&amph.audience.every(([x,z])=>Math.hypot(x-spot[0],z-spot[1])>=.75));
+  const other=amph.findSeat(pos.x,pos.z,[{sitting:true,x:spot[0],z:spot[1]}]);
+  assert(!other||Math.hypot(other[0]-spot[0],other[1]-spot[1])>=.75);
+  cityInteract();render(last+25);
+  assert(Cinema.seated());assert.match($('action').textContent,/Kalk/);
+  assert.equal(player.body.position.y,-.63);
+  assert.equal(player.limbs[0].leg.rotation.x,-pi/2);
+  toggleDrive();assert(!activeDrive().driving);
+  cityInteract();assert(!Cinema.seated());
+  assert.equal(player.limbs[0].leg.rotation.z,0);
+  cityInteract();assert(Cinema.seated());
+  keys.add('KeyW');render(last+25);keys.clear();assert(!Cinema.seated());
+  cityInteract();assert(Cinema.seated());
+ `);
+ let ms=15000;
+ Object.assign(context,{performance:{now:()=>ms},location:{origin:'http://localhost'},setTimeout:fake,clearTimeout:fake});
+ await run(`(async()=>{
+  Online.clock=()=>performance.now()/1000;
+  window.YT={Player:class {
+   constructor(node,{events}){window.screenPlayer=this;this.events=events;this.state=-1;this.at=0;}
+   getDuration(){return 120;}getCurrentTime(){return this.at;}
+   getPlayerState(){return this.state;}
+   mute(){this.muted=true;}unMute(){this.muted=false;}isMuted(){return this.muted;}
+   setVolume(v){this.volume=v;}getVolume(){return this.volume;}destroy(){}
+   seekTo(t){this.at=t;}
+   playVideo(){this.state=1;this.events.onStateChange({data:1});}
+   pauseVideo(){this.state=2;this.events.onStateChange({data:2});}
+  }};
+  Cinema.init();
+  const settings=$('cinemaDialog');
+  settings.showModal=()=>settings.open=true;
+  settings.close=()=>settings.open=false;
+  $('cinemaMenu').onclick();assert(settings.open);
+  $('cinemaClose').onclick();assert(!settings.open);
+  window.broadcast={video:'abcde123456',owner:7,id:1,at:0,offset:0,paused:false};
+  Cinema.receive({uid:8,cinemaVersion:1,show:window.broadcast});
+  $('cinemaWatch').onclick();Cinema.beforeRender();Cinema.draw();
+  await Promise.resolve();
+  const p=window.screenPlayer;p.events.onReady({target:p});
+  assert.equal(p.at,15);assert.equal(p.state,1);
+ })()`);
+ ms+=3000;
+ run(`
+  const screenPlayer=window.screenPlayer;
+  Cinema.draw();assert.equal(screenPlayer.at,18);
+  Cinema.receive({uid:8,cinemaVersion:2,show:{...window.broadcast,paused:true,offset:12,at:18}});
+  Cinema.draw();assert.equal(screenPlayer.at,12);assert.equal(screenPlayer.state,2);
+  assert.equal(Cinema.request().cinema,undefined);
+  assert(song.muted);
+ `);
+ ms+=5000;
+ run(`
+  Cinema.draw();assert.equal(screenPlayer.at,12);
+  Cinema.receive({uid:7,cinemaVersion:3,show:{...window.broadcast,offset:48,at:21}});
+  Cinema.draw();assert.equal(screenPlayer.at,50);assert.equal(screenPlayer.state,1);
+  assert.equal(window.screenPlayer,screenPlayer);
+  screenPlayer.state=3;
+ `);
+ ms+=4500;
+ run(`
+  Cinema.draw();assert.equal(screenPlayer.at,50);
+  screenPlayer.state=1;
+ `);
+ ms+=500;
+ run(`
+  Cinema.draw();assert.equal(screenPlayer.at,55);
+  $('cinemaMenu').onclick();Cinema.draw();
+  assert($('cinemaDialog').open&&$('cinemaControls').hidden);
+  assert(!$('cinemaTimeline').hidden&&!$('cinemaExit').hidden);
+  assert.equal(screenPlayer.state,1);
+  $('cinemaAudio').onclick();assert(!screenPlayer.isMuted());
+  $('cinemaVolume').oninput({target:{value:'42'}});
+  assert.equal(screenPlayer.getVolume(),42);assert.equal($('cinemaLevel').textContent,'%42');
+  $('cinemaAudio').onclick();assert(screenPlayer.isMuted());
+  assert.equal(Cinema.request().cinema,undefined);
+  $('cinemaPause').onclick();
+  const cmd=Cinema.request().cinema;
+  assert(cmd.paused&&cmd.offset===55&&cmd.version===3);
+  $('cinemaExit').onclick();Cinema.draw();
+  assert(!Cinema.watching()&&!$('cinemaDialog').open&&!$('cinemaControls').hidden);
+  $('cinemaMenu').onclick();campusMove(Umuttepe.stop);Cinema.draw();
+  assert(!$('cinemaDialog').open&&$('cinemaControls').hidden);
+  $('cinemaMenu').onclick();assert(!$('cinemaDialog').open);
+ `);
+ delete context.location;
+ run(`render(last+25);assert(!Cinema.seated());assert(!song.muted);assert.equal(song.volume,.29);`);
 });

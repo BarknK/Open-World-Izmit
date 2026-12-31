@@ -9,6 +9,7 @@ const boats=[];
 const gulls=[];
 let water;
 function elevation(x,z) {
+  if(Regions.current()==='seka')return Sekapark.height(x,z);
   if(Math.abs(z-bridgeZ)<2.6 && x>=65 && x<=118)
     return Math.min(5.6,(x-65)*5.6/12,(118-x)*5.6/12);
   if(x>=151) return .12;
@@ -129,9 +130,20 @@ function createTraffic(){
   });
 }
 
-function gulf(){
+function createGulfWater(start,end,coastal=false){
   // Moving geometric waves, with a second layer of bright, broken reflections.
-  const surface=new T.PlaneGeometry(310,600,155,200);
+  const length=end-start;
+  // In SEKA even the outermost pier ends before x=290 in the unscaled
+  // grid. At x=435 every camera is past the fog and far plane. Retain the
+  // original vertex spacing for all visible waves, with one last offshore strip.
+  const surface=new T.PlaneGeometry(445,length,coastal?81:124,Math.ceil(length/4.16));
+  if(coastal){
+    const attr=surface.attributes.position;
+    for(let i=0;i<attr.count;i++){
+      const j=i%82;
+      if(j<81)attr.setX(i,-222.5+j*445/124);
+    }
+  }
   surface.rotateX(-pi/2);
   water=new T.Mesh(surface,new T.ShaderMaterial({
     uniforms:{clock:{value:0}},
@@ -141,25 +153,28 @@ function gulf(){
       void main(){
         vec3 p=position;
         p.y+=.087*sin(p.x*.81+clock*1.7+p.z*.31)+.05*sin(p.z*1.65-clock);
-        point=p;
+        point=(modelMatrix*vec4(p,1.)).xyz;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`
       varying vec3 point;
       uniform float clock;
       void main(){
-        float d=length(cameraPosition-vec3(point.x+306.,point.y-.51,point.z-80.));
+        float d=length(cameraPosition-point);
         float ripple=sin(point.x*3.2+sin(point.z*1.8+clock)+clock*2.)*.5+
                      sin(point.z*.77+point.x*4.3-clock)*.36;
         float crest=smoothstep(.67,.83,ripple);
-        vec3 sea=mix(vec3(.018,.415,.48),vec3(.035,.205,.34),smoothstep(0.,48.,point.x+155.));
+        vec3 sea=mix(vec3(.018,.415,.48),vec3(.035,.205,.34),smoothstep(0.,48.,point.x-151.-110.*smoothstep(60.,560.,point.z)));
         sea+=.037*ripple+vec3(.36,.49,.45)*crest*exp(-d*.039);
         gl_FragColor=vec4(mix(sea,vec3(.52,.73,.83),smoothstep(35.,170.,d)),1.);
         #include <colorspace_fragment>
       }`
   }));
-  water.position.set(306,-.51,-80);
+  water.position.set(370.5,-.51,(start+end)/2);
   scene.add(water);
+}
+function gulf(){
+  createGulfWater(-425,290);
   box(town,0x9d9586,150.82,-.69,-80,.49,1.45,320);
   for(let z=-225;z<=70;z+=2) {
     if(Math.abs(z-pierZ)<4.7) continue;
@@ -241,6 +256,9 @@ function park(){
   }
   streetSign(120,11,-pi/2,'Nazmi Oğuz Parkı','1 Mart Vapur İskelesi');
   streetSign(143.5,28,-pi/2,'İzmit Körfezi','1 Mart Vapur İskelesi');
+  streetSign(146.5,57.8,pi,'SEKAPARK','Harita (M) · Bölge seç');
+  for(let x=118;x<=150;x+=2)rod(town,iron,x,.5,57.65,.05,1);
+  for(const y of [.45,.97])box(town,iron,134,y,57.65,32,.07,.07);
 }
 function buildCoast(){
   for(const [from,to] of [[-204,-139],[-128,-103],[-93,-39],[23,65]]){

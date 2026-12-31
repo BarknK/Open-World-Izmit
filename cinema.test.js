@@ -23,7 +23,7 @@ test('Cinema sync is regional, idempotent and temporary, with shared time for la
  const server=createServer(()=>time,100);
  server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
  const url='http://127.0.0.1:'+server.address().port+'/api/sync';
- const pose={zone:'campus',x:18,y:390,z:-20,angle:0,floor:-1,car:false};
+ const pose={zone:'campus',x:208,y:375,z:250,angle:0,floor:-1,car:false};
  async function sync(data){
   const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pose,...data})});
   assert.equal(res.status,200);return res.json();
@@ -31,7 +31,7 @@ test('Cinema sync is regional, idempotent and temporary, with shared time for la
  const cinema={video:'abcde123456',seq:1};
  const city=await sync({pose:{...pose,zone:'city'},cinema});
  assert.equal(city.show,undefined);
- const far=await sync({pose:{...pose,x:500},cinema});
+ const far=await sync({pose:{...pose,x:18,z:-20},cinema});
  assert(far.cinemaAck.error);assert.equal(far.show,null);
  const a=await sync({name:'A',cinema});
  assert.equal(a.show.video,cinema.video);assert.equal(a.show.name,'A');
@@ -47,7 +47,25 @@ test('Cinema sync is regional, idempotent and temporary, with shared time for la
  assert.equal(late.clock-late.show.at,4);
  assert.equal((await sync({token:city.token,pose:{...pose,zone:'city'}})).show,undefined);
  assert((await sync({token:b.token,cinema:{video:'https://bad.example',seq:2}})).cinemaAck.error);
- const stop=await sync({token:a.token,cinema:{video:'',seq:2}});
+ const pause={seq:3,op:'control',version:a.cinemaVersion,offset:3.8,paused:true};
+ assert((await sync({token:b.token,cinema:pause})).cinemaAck.error);
+ const paused=await sync({token:a.token,cinema:pause,pose:{...pose,sitting:true}});
+ assert.equal(paused.show.paused,true);
+ assert.equal(paused.show.offset,3.8);
+ time+=1000;
+ const viewer=await sync({});
+ assert.deepEqual(viewer.show,paused.show);
+ assert(viewer.players.some(p=>p.uid===a.uid&&p.sitting));
+ const retry=await sync({token:a.token,cinema:pause});
+ assert.deepEqual(retry.show,paused.show);
+ assert((await sync({token:a.token,cinema:{...pause,seq:4}})).cinemaAck.error);
+ const resumed=await sync({token:a.token,cinema:{...pause,seq:5,version:paused.cinemaVersion,offset:33,paused:false}});
+ assert.equal(resumed.show.id,a.show.id);
+ time+=450;
+ const watching=await sync({token:b.token,cinemaVersion:paused.cinemaVersion});
+ assert.equal(watching.show.paused,false);
+ assert.equal(watching.show.offset+watching.clock-watching.show.at,33.45);
+ const stop=await sync({token:a.token,cinema:{video:'',seq:6}});
  assert.equal(stop.show,null);
  assert.equal((await sync({token:b.token,cinemaVersion:a.cinemaVersion})).show,null);
 });

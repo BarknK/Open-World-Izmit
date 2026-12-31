@@ -52,7 +52,7 @@ Görsel güncelleme
 • Bina tabanları ve yükseklikler OSM ve DEM kaynaklarından uyarlanmıştır. Diğer cepheler, A Kapısı çevresindeki duvar ve duvarların devamı yaklaşık modellenmiştir. Banklar, bitkiler ve yaya hareketleri simülasyon için yerleştirilmiştir.
 
 Kampüste sürüş ve yeni çevre detayları
-• V veya “Araca bin” en yakın uygun yolda sürüşü başlatır. W ve S gaz ve geri vites, A ve D direksiyon, Boşluk fren, V araçtan inme işlevini görür. Dokunmatik ekranda çubuğu ve Fren düğmesini kullan. H ile hedef işaretleyebilirsin. Hızlı seyahat yaya moduna döndürür.
+• V veya “Araca bin” en yakın uygun yolda sürüşü başlatır. W ve S gaz ve geri vites, A ve D direksiyon, Boşluk fren, V araçtan inme işlevini görür. Dokunmatik ekranda soldaki yatay cetvelle yön ver. Sağdaki gaz pedalıyla hızlan. Freni basılı tutarsan araç durup geri gider. H ile hedef işaretleyebilirsin. Hızlı seyahat yaya moduna döndürür.
 • Lojman olarak kayıtlı 41 yapı ve bu bölgenin iç yolları oyun sahnesinden çıkarıldı. Orijinal OSM kaynak verisi arşivde duruyor. Kampüs trafiği iki yönlü ring güzergâhını izler.
 • A Kapısı, kavşak, yemekhane, Teknoloji Fakültesi, kütüphane ve yakın çevresindeki ek mimari ayrıntılar temsili. Öğrenci yemekhanesi, Sosyal Tesisler içindeki bir blokta gösteriliyor. Piknik, uçurtma ve hayvan konumları oyun için seçildi.
 

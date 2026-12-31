@@ -40,7 +40,7 @@ const HUD=(()=>{
   if(!root.userData.details)indexDetails(root);
   const detail=levels[prefs.quality].detail*prefs.distance/100;
   for(const {m,range} of root.userData.details){
-   if(m===player.shadow||m===campusScene?.userData.drive.vehicle.shadow)continue;
+   if(m===player.shadow||m===root.userData.drive?.vehicle?.shadow)continue;
    if(m.material===shadowMat&&!m.visible&&!m.userData.lodHidden)continue;
    const hidden=m.position.distanceToSquared(pos)>(range*detail/100)**2;
    m.visible=!hidden;m.userData.lodHidden=hidden;
@@ -57,7 +57,7 @@ const HUD=(()=>{
    const ratio=prefs.distance/100;
    camera.far=(campusActive?850:245)*ratio;
    camera.updateProjectionMatrix();
-   root.fog.density=(campusActive?.00345:.017)/ratio;
+   root.fog.density=(campusActive?.00345:Regions.current()==='seka'?.0082:.017)/ratio;
    const size=Math.min(lowPower?1024:2048,level.shadow);
    if(light.shadow.mapSize.x!==size||!prefs.shadows){
     light.shadow.dispose();
@@ -78,13 +78,16 @@ const HUD=(()=>{
   if(now-since<700)return;
   $('fps').textContent=Math.round(1000*frames/(now-since))+' FPS';frames=0;since=now;
  }
- function unlock(){if(document.pointerLockElement===view)document.exitPointerLock?.();}
+ function unlock(){
+  mouseLook=null;
+  if(document.pointerLockElement===view)document.exitPointerLock?.();
+ }
  function pauseInput(){resetMovementInput();unlock();}
  function lock(){
   if(!view.requestPointerLock||lockFailed)return false;
   if(document.pointerLockElement===view)return true;
   try{
-   view.requestPointerLock()?.catch(e=>{lockFailed=e.name==='NotSupportedError';});
+   view.requestPointerLock()?.catch(e=>{lockFailed=e.name==='NotSupportedError'||e.name==='SecurityError';});
    return true;
   }catch{lockFailed=true;return false;}
  }
@@ -104,7 +107,7 @@ const HUD=(()=>{
   const enabled=!!nativeFull()||fullFallback;
   document.body.classList.toggle('fit-screen',fullFallback);
   const name=enabled?'Tam ekrandan çık':'Tam ekran';
-  $('settingsFull').textContent=name;
+  $('cinemaFull').textContent=$('settingsFull').textContent=name;
   $('full').title=name+' (F)';$('full').setAttribute('aria-label',name);
   $('full').setAttribute('aria-pressed',String(enabled));
   if(!enabled)screen.orientation?.unlock?.();
@@ -158,7 +161,7 @@ const HUD=(()=>{
   $('settingsButton').onclick=()=>{Online.closeChat();pauseInput();$('preferences').showModal();};
   $('settingsClose').onclick=()=>$('preferences').close();
   $('preferences').onclose=resetMovementInput;
-  $('full').onclick=$('settingsFull').onclick=fullscreen;
+  $('cinemaFull').onclick=$('full').onclick=$('settingsFull').onclick=fullscreen;
   $('retryLoad').onclick=()=>location.reload();
   for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,syncFull);
   if(mobile()){
@@ -178,7 +181,7 @@ const HUD=(()=>{
    if(document.pointerLockElement===view&&!blocked())look(e.movementX,e.movementY);
   });
   window.addEventListener('blur',unlock);
-  $('campusPlan').addEventListener('close',()=>$('travel').setAttribute('aria-expanded','false'));
+  $('campusPlan').addEventListener('close',()=>$('travel').setAttribute('aria-expanded',String($('places').open)));
  }
  return {mobile,init,configure,viewRatio:()=>prefs.distance/100,density,frame,blocked,lock,unlock,pauseInput,look,actorRange,frustum,bounds,render};
 })();

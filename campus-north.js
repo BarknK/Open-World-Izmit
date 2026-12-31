@@ -55,7 +55,56 @@ function campusNorth({point,S,bound,roads,buildings,areas}){
  function approach(x,z){
   return (x>482*S&&x<649*S&&z< -78*S&&z> -235*S)||bridge.near(x,z);
  }
- return {grade,bridge,approach,facade,access};
+ // Grade the actual carriageways *after* the shop terraces. Project DEM
+ // vertices to the survey lines. Blend junctions, then relax ridges across
+ // the whole road width. Heights remain shared by tyres, terrain and traffic.
+ function smoothRoads(G){
+  const routes=new Map([
+   [911231443,access],['gazi-loop',loop],
+   ['gazi-east',[[531.47,-85.71,350.6],[556,-32,355.7],[579,38,362.2],[574,72,364.4],[553,86,365.5]]]
+  ]);
+  const heights=[[184,384.7],[260,380],[350,375.5],[468,371.2],[585,366.6],[681,361.6],[760,357.7]];
+  function profile(x){
+   let i=1;
+   while(i<heights.length-1&&heights[i][0]<x)i++;
+   const [a,b]=heights[i-1],[u,v]=heights[i];
+   return b+(v-b)*(x-a)/(u-a);
+  }
+  for(const [,path,id] of roads){
+   if(![48578103,228871591,505401265,1149497098,1149497100].includes(id))continue;
+   routes.set(id,path.map(([a,b])=>{
+    const x=a/S,z=b/S;
+    // The side road is lower than the boulevard near the dorm junction.
+    const cut=id===505401265?Math.max(0,1-Math.abs(x-426.5)/155)*2.1:0;
+    return [x,z,profile(x)-cut];
+   }));
+  }
+  const cells=[],heightsCM=G.cm.slice(),mix=v=>Math.max(0,Math.min(1,v));
+  for(let j=1;j<G.d-1;j++)for(let i=1;i<G.w-1;i++){
+   const x=(G.x+i*G.step)/S,z=(G.z+j*G.step)/S;
+   if(x<184||x>775||z>189||z< -265)continue;
+   let weight=0,target=0,near=Infinity;
+   for(const line of routes.values()){
+    let d2=27*27,y;
+    for(let m=1;m<line.length;m++){
+     const [a,b,h]=line[m-1],[u,v,t]=line[m],dx=u-a,dz=v-b;
+     const f=mix(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1));
+     const dist=(x-a-f*dx)**2+(z-b-f*dz)**2;
+     if(dist<d2){d2=dist;y=h+(t-h)*f;}
+    }
+    if(y===undefined)continue;
+    const d=Math.sqrt(d2),w=(1-d/27)**4;
+    weight+=w;target+=w*y;near=Math.min(near,d);
+   }
+   if(!weight)continue;
+   const q=i+j*G.w,k=mix((26-near)/15)*mix((x-184)/66)*mix((775-x)/50);
+   const blend=k*k*(3-2*k);
+   heightsCM[q]+=blend*((389+(target/weight-389)/S)*100-G.cm[q]);
+   cells.push([q,blend]);
+  }
+  relaxGrade(G,cells,heightsCM,7);
+ }
+ return {grade,smoothRoads,bridge,approach,facade,access};
 }
 
 function northBridge(point,S){

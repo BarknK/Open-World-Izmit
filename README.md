@@ -1,14 +1,22 @@
 # İzmit ve Umuttepe
 
-İzmit Çarşı ve Umuttepe Kampüsü’nde gezinti oyunu. WebGL destekli bir tarayıcı gerekir.
+İzmit Çarşı, Sekapark ve Umuttepe Kampüsü’nde gezinti oyunu. WebGL destekli bir tarayıcı gerekir.
 
 Çevrim içi oyun için sunucunun adresini açıp oyuncu adını gir. Sohbet, ortak sinema yayını ve başka oyuncuların araçlarına binme sunucu bağlantısı gerektirir.
 
-## A Kapısı açık hava sineması
+## Sekapark
 
-Umuttepe Peronlar yakınında **Sinema** düğmesine veya **B** tuşuna bas. YouTube bağlantısını yapıştır ve **Herkes için başlat** seçeneğini kullan. Canlı yayın izliyorsan **Canlı yayın** kutusunu işaretle. Ekrana bakan oyuncular aynı yayına katılır. Herkes **Sesi aç** ile kendi sesini yönetir. **Ekrana bak** görüntüyü ortalar, **Geri dön** veya **Esc** oyuna döndürür. **F** tam ekranı, **P** oyun müziğini, **Y** video sesini açar veya kapatır. **− / +** video görünürken video seviyesini, diğer zamanlarda oyun müziği seviyesini ayarlar.
+İzmit’te **M → Sekapark** sekmesinden 23 noktaya gidilebilir. Telefonda harita simgesini kullan. **7** Monte Air, **8** SEKA Kâğıt Müzesi ve Bilim Merkezi, **9** Uçurtma Tepesi. Çarşı’ya dönmek için **M → İzmit Çarşı** üzerinden bir nokta seç veya **1–6** tuşlarını kullan. Sekapark’tan Umuttepe’ye hızlı geçersen dönüş düğmesi seni parka geri getirir. 33 numaralı otobüs İzmit Çarşı ile Umuttepe arasında çalışır.
 
-Peronlara yakın oyuncular yayını değiştirebilir veya **Yayını kapat** ile bitirebilir. Sunucu yeniden başladığında seçim sıfırlanır. Video doğrudan YouTube oynatıcısından gelir. Başka sitelerde oynatılmasına izin verilen videolar gerekir.
+Sekapark’ta **V** ile araç çağır veya araçtan in. Umuttepe’deki sürüş tuşları ve mobil pedallar burada da çalışır. **C** ile araç içi kameraya geçebilirsin. Çevrim içi oyunda duran bir aracın yanına gelip **G** ile yolcu olabilirsin. Tekrar **G** ile inebilirsin. Her iki bölgede de araç yayaya temas ettiğinde yeterli alan varsa yaya 2–3 metre uzağa oturarak iner, kalkar ve rotasına döner.
+
+Sekapark ayrı bir bölgedir. Haritadan bir varış noktası seçildiğinde önceki sahne kaldırılır. Oyuncu hareketleri ve araçlar yalnızca aynı bölgedeki oyuncularla paylaşılır. Sohbet ve oyuncu listesi tüm bölgelerde ortaktır. Kıyı, sokaklar ve yaya yolları için [OpenStreetMap](https://www.openstreetmap.org/#map=16/40.7600/29.9045) verileri kullanıldı. Yol verisi © OpenStreetMap katkıcıları, [ODbL 1.0](https://www.openstreetmap.org/copyright). `seka-plan.js` içindeki kaynak plan %40 ölçekte saklanır. `SekaSpace`, bu koordinatları Umuttepe ile aynı oyun ölçeğine (`World.scale`, %72) dönüştürür. Yeni yerleşimlerin çizim, rota ve çarpışma hesaplarında aynı dönüşümü kullan. Kıyı geometrisi sadeleştirildi. İskeleler, yamaç, cepheler, işletme yerleşimleri ve şehir bağlantısı oyun ölçeğine uyarlandı. [Google Maps](https://www.google.com/maps/@40.7605,29.9074,17z) üzerindeki işletme adları ve fotoğraflar görsel referans olarak kullanıldı. Yapılar dış mekân modelleridir.
+
+## Umuttepe açık hava sineması
+
+Haritada **Açık Hava Amfisi** veya **sinema** ara. Amfi yakınında **Sinema** düğmesine veya **B** tuşuna bas. YouTube bağlantısını yapıştır ve **Herkes için başlat** seçeneğini kullan. Canlı yayın izliyorsan **Canlı yayın** kutusunu işaretle. Ekrana bakan oyuncular aynı yayına katılır. Herkes **Sesi aç** ile kendi sesini yönetir. **Ekrana bak** görüntüyü ortalar, **Geri dön** veya **Esc** oyuna döndürür. **F** tam ekranı, **P** oyun müziğini, **Y** video sesini açar veya kapatır. **− / +** video görünürken video seviyesini, diğer zamanlarda oyun müziği seviyesini ayarlar.
+
+Amfiye yakın oyuncular yayını değiştirebilir veya **Yayını kapat** ile bitirebilir. Sunucu yeniden başladığında seçim sıfırlanır. Video doğrudan YouTube oynatıcısından gelir. Başka sitelerde oynatılmasına izin verilen videolar gerekir.
 
 ## İnternete açma
 
@@ -40,7 +48,7 @@ GitHub Pages statik içerik yayınlar. Oyunun Node.js süreci Render üzerinde �
 - Barındırma hizmetinin verdiği veya yük testinde ölçtüğün kapasite varsa Render → Environment altında **HOST_CAPACITY** değişkenine bu tam sayıyı gir. Sunucu kapasitenin %90’ını aşağı yuvarlar. Örneğin 20 için 18, 50 için 45 kişi alır. Bu sayılar plan garantisi değildir.
 - Bu değişken yoksa sabit oyuncu sınırı uygulanmaz. Node.js olay döngüsü doluluğu veya tahmini bellek kullanımı %90’a ulaşırsa yeni bağlantılar geçici olarak reddedilir. Bu koruma, bant genişliğini veya gerçek oyuncu kapasitesini ölçmez.
 - Adresin sonuna **/health** eklediğinde players bağlı kişi sayısını, limit ayarlanan sınırı, busy yük durumunu gösterir. limit değeri null ise sayı sınırı girilmemiştir.
-- İki farklı sekmeyle dene. Sol üstte iki oyuncunun da adı görünmeli. İki sekmeyi Umuttepe’ye götür. Sürücü V ile araç alsın. Yolcu duran aracın yanına yürüyüp G tuşuna bassın. En fazla üç yolcu binebilir. Tekrar G ile inilir.
+- İki farklı sekmeyle dene. Sol üstte iki oyuncunun da adı görünmeli. İki sekmeyi aynı bölgeye götür. Hem Umuttepe’de hem Sekapark’ta dene. Sürücü V ile araç alsın. Yolcu duran aracın yanına yürüyüp G tuşuna bassın. En fazla üç yolcu binebilir. Tekrar G ile inilir.
 - Oyun bağlantısına erişebilen herkes katılabilir. Özel depo, sunucu bağlantısını gizli yapmaz. Hesap, parola veya kalıcı kayıt yoktur. Bağlantısı kesilen kişinin yeri yaklaşık 15 saniye sonra yeniden kullanılabilir.
 
 ## Bilgisayarında çalıştırma
@@ -61,17 +69,17 @@ Bölge geçişleri için `regions.js`, şehir kurulumu için `city.js`, arayüz 
 
 ## Kontroller
 
-Telefon ve tablette sol alt alana dokunup parmağını kaydırarak yürü veya araç sür. Çubuk ilk dokunduğun yerde belirir ve parmağını kaldırınca kaybolur. Kamerayı çevirmek için oyun alanını tek parmakla sürükle. Yürürken iki parmakla kamera mesafesini ayarlayabilir, Kamera düğmesiyle bakış açısını değiştirebilirsin. Sağdaki uzun gaz pedalı tek başına hızlandırır. Soldaki geniş pedal fren yapar. Çubukla direksiyonu kontrol et, geri gitmek için aşağı çek. Kamera düğmesi üst sıradadır. 33 yolculuğu iki yönde de 5 saniye sürer. Varışta in düğmesi etkinleşir.
+Telefon ve tablette yürümek için sol alt alana dokunup parmağını kaydır. Çubuk ilk dokunduğun yerde belirir ve parmağını kaldırınca kaybolur. Kamerayı çevirmek için oyun alanını tek parmakla sürükle. Yürürken iki parmakla kamera mesafesini ayarlayabilir, Kamera düğmesiyle bakış açısını değiştirebilirsin. Araçta soldaki yatay cetvel direksiyondur. Merkezden uzaklaştıkça daha çok dönersin. Sağdaki uzun pedal gaz verir. Geniş pedal hareket halindeyken fren yapar. Araç durduğunda pedal **Geri** olur. Basılı tutarak geri gidebilirsin. Kamera düğmesi üst sıradadır. 33 yolculuğu iki yönde de 5 saniye sürer. Varışta in düğmesi etkinleşir.
 
 | Tuş | İşlev |
 | --- | --- |
 | W A S D veya yön tuşları | Yürü veya sür |
 | Shift | Yürürken koş, gaz verirken hızlan |
-| Oyun alanına tıkla | Fareyle bak. Esc ile imleci bırak. Q ve E ile de dönebilirsin |
+| Oyun alanına tıkla | Fareyle bak. Esc ile imleci bırak. İmleç kilidi açılamazsa fareyi oyun alanında hareket ettir. Q ve E ile de dönebilirsin |
 | V | Kampüste araca bin veya in |
 | G | Duran başka bir araca yolcu olarak bin veya in |
 | C | Kamera değiştir. Araçta kendi koltuğundan bak veya dış kameraya geç |
-| Boşluk | Fren |
+| Boşluk | El freni. Hızlı giderken A veya D ile birlikte basarak kaydır, dönüşten çıkarken bırak. |
 | M | Bulunduğun bölgenin haritasını aç veya kapat |
 | Enter veya T | Sohbeti aç. Enter ile gönder, Esc ile yazmayı bırak |
 | R | Yakındaki nesneyle etkileşim veya otobüse binme |
@@ -85,5 +93,11 @@ Umuttepe’de dört araç ringlerde, en fazla on iki araç da diğer yollarda s�
 Kampüs haritasında yatay mesafeler kaynak verinin %72’sidir. 33 peronu A Kapısı’nın dışındadır. Asfalt ve çimen aynı hız ayarını kullanır. Araç bir NPC’ye temas ettiğinde hızını korur. Açık alan varsa NPC 2–3 metre ötede oturur halde yere iner, ayağa kalkıp rotasına döner. Bina, duvar, araç ve diğer oyuncu çarpışmaları ayrı işlenir.
 
 Ortak sunucu kampüs trafiğini, çarşı araçlarını, tramvayları, 33 otobüsünü, yolcu koltuklarını ve NPC temas olaylarını paylaşır. Yaya rotaları, hayvanlar ve sahil hareketleri ortak saate göre hesaplanır. Oyuncu hareketleri cihazdan bildirilir. Ağ gecikmesi küçük görüntü farklarına yol açabilir.
+
+### Yeni bir bölgeye sürüş ekleme
+
+- Sahnenin `userData.drive` alanına `PlayerDrive` bağla. Bölge ayarları için `sekapark-drive.js` örneğini kullan. Zemin yüksekliği, araç ve yaya geçişi, kamera engelleri, başlangıç adayları ve güvenli iniş noktası bölgeden gelir. Kampüse özgü trafik ve direkler `campus-life.js` içinde kalır.
+- Yaya listesini her istemcide aynı sırayla oluştur. `drive.updateActors` normal hareket ile düşüş animasyonunun aynı karede konumu değiştirmesini önler. Sürekli zamanla ilerleyen rotalarda `track(t)` ve `timedRoute` kullan. Oyuncu modelinin görünürlüğünü üst nesnede koru.
+- `world.js` içindeki `driveArea` istemci ve sunucuya aynı bölge anahtarını vermeli. Her bölge aynı sunucuda kendi odasını ve temas kayıtlarını kullanır. İstemci ile sunucu dosyalarını birlikte güncelle.
 
 `node --test` komutu sunucu, kapı geçişleri, araç hareketi ve NPC animasyonu için otomatik testleri çalıştırır. Veri kaynakları ve önceki sürüm notları [WP09.txt](WP09.txt) içindedir. Harita verileri © OpenStreetMap katkıcıları, ODbL 1.0. Yükseklik kaynağı Copernicus DEM. İlgili lisans dosyalarını ve kaynak notlarını dağıtımda koru.

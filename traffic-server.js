@@ -46,7 +46,7 @@ class Traffic {
   }
  }
  snapshot(zone){
-  if(zone==='bus')return {};
+  if(!World.hasTraffic(zone))return {};
   if(zone==='campus')return {ring:this.ring.map(v=>round(v.d))};
   return {city:this.city.map(round),trams:this.trams.map(round),bus:{...this.bus,z:round(this.bus.z),wait:round(this.bus.wait)}};
  }

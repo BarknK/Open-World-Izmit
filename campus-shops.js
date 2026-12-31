@@ -2,6 +2,7 @@
 
 // Street-facing bays share the mapped building shell, terrain and collision polygon.
 // Each row is ordered left to right when viewed from outside the specified edge.
+const adaGlassOffset=.614;
 function boulevardLayout(buildings,point,areas){
  const shops=[],fronts=[];
  function pavilion(id,x,z,w,d,angle,h){
@@ -25,7 +26,7 @@ function boulevardLayout(buildings,point,areas){
   for(const [start,end,shop,n,title,sign,trim,alias] of bays){
    const mid=(start+end-1)*edge.width/2;
    const c=edge.at(mid,0),go=edge.at(mid,2.2);
-   const door=[index,...c,edge.nx,edge.nz];
+   const door=[index,...(shop==='ada'?edge.at(mid,adaGlassOffset):c),edge.nx,edge.nz];
    shops.push({id:'gate-shop-'+shop,k:'shop',shop,n,title,alias,sign,trim,c,go,door,address,
      parent:b.id,mid,width:(end-start)*edge.width,angle:edge.angle});
   }
@@ -43,8 +44,10 @@ function boulevardLayout(buildings,point,areas){
  fatma.door=[7,...lobby.at(lobby.width*.4,0),lobby.nx,lobby.nz];
  fatma.go=lobby.at(lobby.width*.4,2.1);
  row(fatma,8,'Yurtlar · Yan cephe',[
-  [.04,.96,'ada','Ada Cafe & Restaurant','ADA CAFE','#372c25',0x842e29,'Ada Cafe']
+  [0,1,'ada','Ada Cafe & Restaurant','ADA CAFE','#372c25',0x842e29,'Ada Cafe']
  ]);
+ fatma.street.edges.push(9);
+ fronts.push({...boulevardEdge(fatma,9),clearance:10});
  row(fatma,7,'534 · Fatma Seher B Blok',[
   [0,.31,'helva','Helvacı Yakub','HELVACI  YAKUB','#272933',0x992d25],
   [.31,.56,'komagene','Komagene Çiğköfte','komagene','#b21d27',0xc03228,'etsiz çiğ köfte'],
@@ -55,9 +58,9 @@ function boulevardLayout(buildings,point,areas){
  row(park,4,'526 A/1',[
   [0,1,'osmanli','Bayramefendi Osmanlı Kahvecisi','osmanlı','#29282a',0x423433,'Osmanlı Cafe']
  ]);
- row(park,3,'Üniversite Rezidans · Yan cephe',[
-  [.03,.76,'park','Cafe Park','CAFE  PARK','#383838',0x344743]
- ]);
+ // Continue the coffeehouse around the corner with no second map pin.
+ park.street.edges.push(3);
+ fronts.push({...boulevardEdge(park,3),clearance:18});
  const residence=block(1149497090,'brick',0xae7456,19.4);
  row(residence,5,'512 · Avlu Residence',[
   [0,.28,'cajun','Cajun Corner','CAJUN  CORNER','#24292b',0x303638],
@@ -397,6 +400,74 @@ function boulevardSite(b,top,part,alt){
  }
 }
 
+// The ground floor wraps around two nearly straight edges of Fatma Seher B.
+// Keep a single entrance on the short edge and let the glazing follow the bend.
+function adaFront({at,w,angle,entry,y,alt,box,scene,T,canvas,tex,geometry,obstacle}){
+ const frame=0x282729,oak=0xb57948,brass=0xd8a864,wine=0x762d2b;
+ const count=entry?5:7,unit=w/count,half=w/2;
+ const low=Math.min(y,alt(...at(-half,.6)),alt(...at(half,.6)))-.38;
+ // Keep the interior level while the pavement drops toward the rear corner.
+ box(0,(low+y)/2,.34,w,y-low,.66,0x66544a);
+ for(let j=1;j*.26<y-low;j++)box(0,y-j*.26,.672,w,.022,.02,0x423730);
+ const cap=y+3.09,h=cap-low;
+ box(0,low+h/2,.05,w,h,.09,0x2c2421);
+ box(0,cap,.34,w+.06,.11,.78,frame);
+ box(0,y+3.55,.42,w+.07,.89,.91,wine);
+ box(0,y+3.93,.48,w+.08,.065,1.04,brass);
+ box(0,y+3.14,.49,w+.08,.048,1.05,brass);
+ obstacle(...at(0,.32),w,.64,angle);
+ for(let j=0;j<count;j++){
+  const u=(j+.5)*unit-half,ground=y;
+  const door=entry&&j===2;
+  box(u,ground-.12,.36,unit,.35,.59,frame);
+  box(u,ground+.08,.36,unit,.07,.59,oak);
+  if(door){
+   box(u,y+1.4,.12,unit,3.25,.06,0x16272d);
+   box(u,y+1.25,.67,.055,2.5,.074,frame);
+   for(const s of [-1,1])box(u+s*.135,y+1.14,.72,.034,.72,.088,brass);
+  }else{
+   // Recessed banquettes, counter and suspended lights behind the glass.
+   box(u,ground+.53,.2,unit-.09,.76,.2,0x814034);
+   box(u,ground+.76,.39,unit-.27,.07,.39,oak);
+   box(u,ground+.42,.39,.08,.67,.08,frame);
+   for(const s of [-1,1]){
+    box(u+s*.31,ground+.863,.392,.14,.15,.14,0xffedcd,geometry.column);
+    box(u+s*.31,ground+.816,.392,.21,.022,.21,brass,geometry.column);
+   }
+   const lamp=y+2.17+(j%2)*.19;
+   box(u,(cap+lamp)/2,.37,.025,cap-lamp,.025,frame);
+   box(u,lamp,.37,.32,.15,.32,brass,geometry.column);
+   box(u,lamp-.095,.37,.23,.087,.23,0xffe5ab,geometry.column);
+   if(j===0||j===count-1){
+    box(u,ground+1,.33,.24,.38,.24,0xb2613d,geometry.column);
+    for(const s of [-1,0,1])box(u+s*.12,ground+1.34-.13*Math.abs(s),.32,.24,.51,.22,0x62834b,geometry.crown);
+   }
+  }
+ }
+ for(let j=0;j<=count;j++){
+  const u=j*unit-half;
+  box(u,low+h/2,.65,.073,h,.088,frame);
+  if(!j||j===count)box(u,low+h/2,.33,.115,h,.71,frame);
+ }
+ box(0,y+2.53,.652,w,.053,.079,frame);
+ const tile=canvas(512,192),p=tile.getContext('2d'),sky=p.createLinearGradient(0,0,0,192);
+ sky.addColorStop(0,'rgba(158,219,250,.51)');sky.addColorStop(.54,'rgba(67,119,132,.37)');sky.addColorStop(1,'rgba(35,66,78,.48)');
+ p.fillStyle=sky;p.fillRect(0,0,512,192);
+ p.fillStyle='rgba(221,244,255,.085)';
+ for(const x of [42,213,232,428]){p.beginPath();p.moveTo(x,0);p.lineTo(x+12,0);p.lineTo(x-60,192);p.lineTo(x-72,192);p.fill()}
+ const glass=new T.Mesh(new T.PlaneGeometry(w,cap-y),new T.MeshBasicMaterial({map:tex(tile),transparent:true,depthWrite:false}));
+ const [x,z]=at(0,adaGlassOffset);
+ glass.position.set(x,(cap+y)/2,z);glass.rotation.y=angle;scene.add(glass);
+ const band=canvas(1024,96),ctx=band.getContext('2d');
+ ctx.fillStyle='#492523';ctx.fillRect(0,0,1024,96);
+ ctx.fillStyle='#ffe7bc';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.font=entry?'bold 76px Georgia':'bold 49px Georgia';
+ ctx.fillText(entry?'A D A   C A F E':'KAHVE    •    KAHVALTI    •    RESTAURANT',512,51,955);
+ const label=new T.Mesh(new T.PlaneGeometry(w-.09,.72),new T.MeshBasicMaterial({map:tex(band)}));
+ const [sx,sz]=at(0,.889);
+ label.position.set(sx,y+3.54,sz);label.rotation.y=angle;scene.add(label);
+}
+
 function renderBoulevard({b,top,shops,part,board,alt,geometry,scene,T,tex,canvas,roadClear,allowed,obstacle}){
  if(b.street.style==='site')return boulevardSite(b,top,part,alt);
  if(b.street.style==='mosque')return boulevardMosque({b,top,part,board,T,geometry,alt});
@@ -492,6 +563,44 @@ function renderBoulevard({b,top,shops,part,board,alt,geometry,scene,T,tex,canvas
    box(0,floor+1.8,.07,w-.28,3.15,.14,glass);
    for(let u=-w/2;u<w/2;u+=2.6)box(u,floor+1.8,.16,.16,3.55,.25,ivory);
   }
+  function patio(tables,u,end,depth){
+   for(const offset of tables){
+    const x=u+offset,v=depth+1.03,[a,c]=at(x,v);
+    if(end<3||!allowed(a,c,false,1.39)||!roadClear(a,c,1.56))continue;
+    const ground=alt(a,c);
+    box(x,ground+.36,v,.12,.72,.12,steel,geometry.column);
+    box(x,ground+.74,v,1.07,.088,1.07,0xae754c,geometry.column);
+    box(x,ground+.88,v,.14,.2,.14,ivory,geometry.column);
+    obstacle(a,c,1.06,1.06,angle,'round');
+    for(const s of [-1,1]){
+     const cx=x+s*.83,level=alt(...at(cx,v));
+     box(cx,level+.25,v,.44,.49,.48,steel);
+     box(cx,level+.61,v,.48,.35,.1,0xb37c50);
+     obstacle(...at(cx,v),.44,.48,angle);
+    }
+   }
+  }
+  if(fatma&&(i===8||i===9)){
+   const ada=shops.find(s=>s.shop==='ada');
+   adaFront({at,w,angle,entry:i===8,y:alt(...ada.c),alt,box,scene,T,canvas,tex,geometry,obstacle});
+   if(i===8)patio([-w/2+1.25,w/2-1.25],0,w/2,1.34);
+   continue;
+  }
+  if(park&&i===3){
+   const count=Math.ceil(w/1.44),unit=w/count;
+   for(let j=0;j<count;j++){
+    const u=-w/2+(j+.5)*unit,base=alt(...at(u,.17))-.28,h=floor+2.93-base;
+    box(u,base+h/2,.14,unit+.012,h,.26,0x423433);
+    box(u,base+h*.515,.291,unit-.108,h-.29,.084,j%2?0x364e54:0x2f4448);
+    box(u,base+h*.71,.352,unit,.075,.072,0x423433);
+    box(u,floor+2.85,1.02,.068,.12,1.84,steel);
+    if(j%3===0)box(u,floor+2.63,1.43,.32,.18,.32,0xffdb93,geometry.column);
+   }
+   box(0,floor+2.99,.94,w,.15,1.88,steel);
+   box(0,floor+3.44,1.79,w,.963,.16,0x423433);
+   sign('osmanlı',0,floor+3.44,1.886,6.85,.91,'#29282a');
+   continue;
+  }
   if(!front)continue;
   for(const shop of shops.filter(s=>s.parent===b.id&&s.door[0]===i)){
    const {mid:u,width:span,trim,title}=shop;
@@ -520,7 +629,7 @@ function renderBoulevard({b,top,shops,part,board,alt,geometry,scene,T,tex,canvas
      box(x,y+.39,.205,unit-.12,.29,.09,fascia);
      if(j%2===0)box(x,y+2.43,.24,.26,.145,.11,0xffda94);
     }
-    if(!door&&j===0&&['king','cajun','espresso','park','osmanli','nevada','ada','helva','komagene','adiyaman'].includes(shop.shop)){
+    if(!door&&j===0&&['king','cajun','espresso','park','osmanli','nevada','helva','komagene','adiyaman'].includes(shop.shop)){
      const poster=canvas(192,256);shopPoster(shop.shop,poster.getContext('2d'));
      const posterWidth=Math.min(.95,unit-.17);
      const print=new T.Mesh(new T.PlaneGeometry(posterWidth,posterWidth*4/3),new T.MeshBasicMaterial({map:tex(poster)}));
@@ -585,23 +694,9 @@ function renderBoulevard({b,top,shops,part,board,alt,geometry,scene,T,tex,canvas
    // Transom lettering remains visible in first person beneath the canopy.
    const transom=new T.Mesh(new T.PlaneGeometry(Math.min(2.64,span*.79),.32),label.material);
    const [tx,tz]=at(u,.265);transom.position.set(tx,y+2.59,tz);transom.rotation.y=angle;scene.add(transom);
-   if(terrace||brick||park||shop.shop==='ada'||shop.shop==='helva'){
+   if(terrace||brick||park||shop.shop==='helva'){
     const tables=terrace?[-15,-10,-5,5,10,15]:[-end+1.15,end-1.15];
-    for(const offset of tables){
-     const x=u+offset,v=depth+1.03,[a,c]=at(x,v);
-     if(end<3||!allowed(a,c,false,1.39)||!roadClear(a,c,1.56))continue;
-     const ground=alt(a,c);
-     box(x,ground+.36,v,.12,.72,.12,steel,geometry.column);
-     box(x,ground+.74,v,1.07,.088,1.07,0xae754c,geometry.column);
-     box(x,ground+.88,v,.14,.2,.14,ivory,geometry.column);
-     obstacle(a,c,1.06,1.06,angle,'round');
-     for(const s of [-1,1]){
-      const cx=x+s*.83,level=alt(...at(cx,v));
-      box(cx,level+.25,v,.44,.49,.48,steel);
-      box(cx,level+.61,v,.48,.35,.1,0xb37c50);
-      obstacle(...at(cx,v),.44,.48,angle);
-     }
-    }
+    patio(tables,u,end,depth);
    }
   }
  }

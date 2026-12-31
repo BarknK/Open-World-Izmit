@@ -199,3 +199,57 @@ test('Text limit, session reuse, duplicate and spam protection',async t=>{
  const next=await send(null,1);
  assert.equal(next.id,a.id);assert.notEqual(next.uid,a.uid);
 });
+
+test('SEKA and campus isolate NPC IDs, rides and hit deltas in the same server process',async t=>{
+ let time=10000;
+ const server=createServer(()=>time);
+ server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
+ const url='http://127.0.0.1:'+server.address().port+'/api/sync';
+ const sync=async data=>(await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})).json();
+ const seka={zone:'seka',x:224,y:0,z:436,angle:0,floor:-1,car:true};
+ const campus={...seka,zone:'campus',y:380};
+ const hit={id:4,x:224,z:436,dx:2.5,dz:0};
+ const a=await sync({pose:seka,hits:[hit,{...hit,id:401,dx:1}]});
+ const b=await sync({pose:campus,hits:[{...hit,dx:-2.5}]});
+ assert.deepEqual(a.hits.map(h=>h.dx),[2.5]);
+ assert.deepEqual(b.hits.map(h=>h.dx),[-2.5]);
+ assert(!a.traffic&&a.players[0].car);
+ const rider={...seka,car:false};
+ const guest=await sync({pose:rider,ride:b.id});
+ assert(guest.denied&&!guest.ride);
+ const token=guest.token;
+ const boarded=await sync({token,pose:rider,ride:a.id});
+ assert.equal(boarded.seat,1);
+ assert.deepEqual(boarded.hits,a.hits);
+ const delta=await sync({delta:true,ack:boarded.seq,token,ride:a.id});
+ assert(!delta.hits);
+ const town=await sync({token,pose:{...seka,zone:'city'},delta:true,ack:delta.seq,ride:a.id});
+ assert(town.full&&town.denied&&!town.ride&&!town.hits&&town.traffic.city);
+ assert(!town.players.length);
+ assert.equal((await sync({token:a.token,pose:seka})).players.length,1);
+ const back=await sync({token,pose:rider,delta:true,ack:town.seq});
+ assert.deepEqual(back.hits,a.hits);
+ assert(back.full&&!back.traffic&&back.players.length===1&&back.players[0].id===a.id);
+ await sync({token,pose:rider,ride:a.id});
+ await sync({token:a.token,pose:campus});
+ const gone=await sync({token,pose:rider,ride:a.id});
+ assert(!gone.ride&&gone.denied);
+ time+=5100;
+ assert.deepEqual((await sync({token,pose:rider})).hits,[]);
+});
+
+test('SEKA bike status is visible to peers and clears on dismount or car entry',async t=>{
+ const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
+ const url='http://127.0.0.1:'+server.address().port+'/api/sync';
+ const sync=async data=>(await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})).json();
+ const pose={zone:'seka',x:224,y:.03,z:436,angle:0,floor:-1,car:false};
+ const a=await sync({pose:{...pose,bike:true}});
+ const b=await sync({pose});
+ assert(b.players.some(p=>p.bike===true));
+ await sync({token:a.token,pose});
+ const walking=await sync({token:b.token,pose});
+ assert(!walking.players.some(p=>p.bike));
+ await sync({token:a.token,pose:{...pose,car:true,bike:true}});
+ const driving=await sync({token:b.token,pose});
+ assert(driving.players.some(p=>p.car&&!p.bike));
+});

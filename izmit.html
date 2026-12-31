@@ -60,6 +60,15 @@ dialog .close{position:absolute;top:15px;right:16px;width:36px;height:36px;min-h
 #places{inset:0;margin:auto;width:min(990px,96vw);padding:21px}
 #places .close{width:36px;justify-content:center}
 #atlas{display:block;width:100%;border-radius:13px;cursor:pointer}
+.parkTabs{display:flex;gap:4px;margin:4px 0 9px}
+:is(#places,#campusPlan) .parkTabs button{flex:1 1 0;min-width:0;justify-content:center;min-height:34px;text-align:center;padding:4px;background:transparent}
+#kouPreviewHint{color:#ffdf98;font-size:13px;margin:0 0 9px}
+@media(max-width:670px){:is(#places,#campusPlan) .parkTabs button{font-size:clamp(11px,3.3vw,13px);padding:2px;line-height:1.15}}
+:is(#places,#campusPlan) .parkTabs button[aria-pressed="true"]{background:#ffd884;color:#17343d}
+#parkStops:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(183px,48%),1fr));gap:5px;margin-top:10px}
+#places #parkStops button{justify-content:start;font-size:13px;line-height:1.18;padding:6px;overflow-wrap:anywhere}
+#places #destinations[hidden]{display:none}
+.sekaCredits,.sekaCredits a{font-size:11px;margin-top:8px;color:#c2d4d4}
 #destinations,#floorList{display:grid;gap:6px;margin-top:12px}
 #destinations{grid-template-columns:repeat(3,1fr)}
 #destinations button,#floorList button{justify-content:start}
@@ -85,12 +94,12 @@ dialog .close{position:absolute;top:15px;right:16px;width:36px;height:36px;min-h
 #volumeControl output{min-width:32px;text-align:right}
 @media(pointer:coarse),(max-width:830px){#volumeControl{right:12px;top:60px}}
 body:has(#levels:not([hidden])) #volumeControl{top:132px}
-#campusPreview{position:fixed;top:124px;right:24px;width:auto;height:39px;border-radius:13px;padding:0 15px;font:600 14px "Segoe UI",sans-serif;color:#ffdf98}
 body.kou header{max-width:min(48vw,430px)}
 body.kou h1{font-size:17px}
-body:has(#levels:not([hidden])) #campusPreview,body.travelling :is(#campusPreview,#map,#run,#stick,footer,header){display:none}
+body.travelling :is(#map,#run,#stick,footer,header){display:none}
 #journeyPanel{border-radius:18px;width:min(430px,92vw)}
 #journeyExit{margin:12px auto 0;border-radius:12px;background:#ffda8f;color:#193840;width:170px;font-weight:bold}
+#tramNext{background:#186970;color:white;border-radius:12px;padding:8px 12px;margin-top:6px;height:auto}
 #journeyExit:disabled{opacity:.55}
 #campusPlan{width:min(1040px,95vw);max-height:95dvh}
 .kouGrid{display:grid;grid-template-columns:1.72fr 1fr;gap:18px}
@@ -107,7 +116,7 @@ body:has(#levels:not([hidden])) #campusPreview,body.travelling :is(#campusPrevie
 #kouGo{background:#ffda8f;color:#15363c;font-weight:bold}
 #kouClear{background:none;font-size:13px;text-decoration:underline}
 #campusPlan a{color:inherit}
-@media(pointer:coarse),(max-width:830px){#campusPreview{top:103px;right:12px;font-size:12px;height:35px}body.kou h1{font-size:14px}body.kou #map{top:134px}}
+@media(pointer:coarse),(max-width:830px){body.kou h1{font-size:14px}body.kou #map{top:134px}}
 @media(max-width:670px){.kouGrid{display:block}#campusPlan{padding:14px}#kouList{height:15vh}#kouAtlas{max-height:31vh;width:auto;max-width:100%;margin:auto}#kouSearch{margin-top:7px}.legend{font-size:11px}}
 @media(max-height:450px){body.kou #map{top:85px}}
 #places #go33{background:#185859;color:#fff4d2;margin-top:9px;min-height:44px}
@@ -120,7 +129,7 @@ body.kou header{max-height:105px}
 body.riding #ride{top:174px}
 @media(pointer:coarse),(max-width:830px){#ride,body.riding #ride{top:188px;right:12px;font-size:12px}}
 #drive,#speed{display:none}
-body.kou:not(.travelling) #drive{display:flex;position:fixed;top:174px;right:24px;width:auto;min-width:132px;height:40px;padding:0 16px;border-radius:13px;background:#ffe0a1;color:#133439;font:700 14px "Segoe UI",sans-serif}
+body:is(.kou,.seka-drive):not(.travelling) #drive{display:flex;position:fixed;top:124px;right:24px;width:auto;min-width:132px;height:40px;padding:0 16px;border-radius:13px;background:#ffe0a1;color:#133439;font:700 14px "Segoe UI",sans-serif}
 body.driving #speed{display:block;position:fixed;bottom:32px;left:50%;transform:translateX(-50%);padding:10px 22px;border-radius:16px;font-size:22px;font-weight:700}
 body.driving footer{display:none}
 #drivingGuide{display:none}
@@ -128,7 +137,7 @@ body.driving footer{display:none}
  body.driving #drivingGuide{display:block;position:fixed;bottom:93px;left:50%;transform:translateX(-50%);padding:10px 16px;border-radius:12px;font-size:13px;white-space:nowrap}
 }
 @media(pointer:coarse),(max-width:830px){
- body.kou:not(.travelling) #drive{right:12px;top:145px;font-size:13px;height:35px}
+ body:is(.kou,.seka-drive):not(.travelling) #drive{right:12px;top:103px;font-size:13px;height:35px}
  body.driving #speed{bottom:26px;font-size:16px;padding:8px}
 }
 #playerRoster{position:fixed;left:24px;top:108px;width:min(198px,42vw);max-height:22vh;overflow:auto;overscroll-behavior:contain;border-radius:11px;padding:7px 10px}
@@ -167,16 +176,29 @@ body.driving footer{display:none}
 <div id="bubbles" aria-hidden="true"></div>
 <section id="loading" role="status" hidden><b id="loadingText">Harita yükleniyor…</b><button id="retryLoad" hidden>Yenile</button></section>
 <div id="cinemaControls" hidden>
- <button id="cinemaMenu" title="Açık hava sineması (B)"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M10 8l5 3-5 3z"/></svg>Sinema <kbd>B</kbd></button>
- <button id="cinemaAudio" title="Video sesini aç / kapat (Y)" hidden>Sesi aç</button>
- <span class="cinemaKeys"><kbd>Y</kbd> Video sesi · <kbd>−</kbd> <kbd>+</kbd> Ses · <kbd>F</kbd> Tam ekran</span>
- <button id="cinemaExit" hidden>Geri dön</button>
+ <button id="cinemaMenu" title="TV ayarları (B)" aria-haspopup="dialog" aria-controls="cinemaDialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M10 8l5 3-5 3z"/></svg>TV</button>
 </div>
 <dialog id="cinemaDialog" aria-labelledby="cinemaTitle">
- <small>UMUTTEPE · A KAPISI</small>
- <h2 id="cinemaTitle">Açık hava sineması</h2>
+ <small>UMUTTEPE · AÇIK HAVA AMFİSİ</small>
+ <h2 id="cinemaTitle">TV ayarları</h2>
  <button type="button" id="cinemaClose" class="close" aria-label="Kapat">×</button>
  <p id="nowShowing"></p>
+ <div id="cinemaActions">
+  <button id="cinemaWatch">Ekrana bak</button>
+  <button id="cinemaExit" hidden>Oyuna dön</button>
+  <button id="cinemaFull">Tam ekran</button>
+ </div>
+ <div id="cinemaSound">
+  <button id="cinemaAudio">Sesi aç</button>
+  <input type="range" id="cinemaVolume" min="0" max="100" value="75" aria-label="TV ses seviyesi">
+  <output for="cinemaVolume" id="cinemaLevel">%75</output>
+ </div>
+ <div id="cinemaTimeline" hidden>
+  <button type="button" id="cinemaBack">−10 sn</button>
+  <button type="button" id="cinemaPause">Duraklat</button>
+  <button type="button" id="cinemaNext">+10 sn</button>
+ </div>
+ <button id="cinemaStop" hidden>Herkes için yayını kapat</button>
  <form id="cinemaForm">
   <label for="cinemaURL">YouTube bağlantısı</label>
   <input id="cinemaURL" required maxlength="1500" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off">
@@ -184,11 +206,8 @@ body.driving footer{display:none}
   <div id="cinemaError" role="alert"></div>
   <button type="submit" id="cinemaStart">Herkes için başlat</button>
  </form>
- <div id="cinemaActions">
-  <button id="cinemaWatch">Ekrana bak</button>
-  <button id="cinemaStop" hidden>Yayını kapat</button>
- </div>
- <p class="cinemaNote">Yayın kampüste ortaktır. Ses ayarı sana özeldir. Yalnızca YouTube’un yerleştirmeye izin verdiği videolar oynatılabilir.</p>
+ <p class="cinemaNote">Ses ayarı sana özel. Yayını başlatan kişi videoyu herkes için duraklatabilir ve sarabilir.</p>
+ <p class="cinemaKeys"><kbd>B</kbd> TV · <kbd>Y</kbd> Ses · <kbd>−</kbd> <kbd>+</kbd> Seviye · <kbd>F</kbd> Tam ekran</p>
 </dialog>
 <dialog id="preferences" aria-labelledby="settingsTitle">
  <small>İZMİT · UMUTTEPE</small>
@@ -240,15 +259,16 @@ body.driving footer{display:none}
  <div id="worldChatStatus" role="status"></div>
 </aside>
 </div>
-<button id="campusPreview" class="glass">Umuttepe’ye hızlı git</button>
 <button id="ride" hidden>G · Yolcu ol</button>
-<button id="drive" title="W/S gaz ve geri vites, A/D direksiyon, Boşluk fren, Shift hızlan">V  ·  Araca bin</button>
+<button id="drive" title="W/S gaz ve geri vites, A/D direksiyon, Boşluk el freni ve drift, Shift hızlan">V  ·  Araca bin</button>
 <output id="speed" class="glass">0 km/sa</output>
-<div id="drivingGuide" class="glass">W / S　Gaz ve geri vites　 ·　 A / D　Direksiyon　 ·　 Shift　Hızlan　 ·　 Boşluk　Fren　 ·　 C　Kamera　 ·　 M　Harita</div>
+<div id="drivingGuide" class="glass">W / S　Gaz ve geri vites　 ·　 A / D　Direksiyon　 ·　 Shift　Hızlan　 ·　 Boşluk　El freni / Drift　 ·　 C　Kamera　 ·　 M　Harita</div>
 <dialog id="campusPlan" aria-labelledby="planTitle">
 <button autofocus id="kouClose" class="close" aria-label="Kapat">×</button>
 <small>KOCAELİ ÜNİVERSİTESİ • %72 ÖLÇEK</small>
 <h2 id="planTitle">Umuttepe</h2>
+<div class="parkTabs"><button id="kouCity" aria-pressed="false">İzmit Çarşı</button><button id="kouSeka" aria-pressed="false">Sekapark</button><button id="kouCurrent" aria-pressed="true" aria-current="page">Umuttepe</button></div>
+<p id="kouPreviewHint" hidden>Konumu seçip Hızlı git’e bas. Mesafeler Umuttepe Peronlar’dan ölçülür.</p>
 <div class="kouGrid">
 <div><canvas id="kouAtlas" width="1320" height="960" aria-label="Yerleşke haritası"></canvas>
 <div class="legend">🔵 Konumun　🟠 Seçili yer　·　Kesikli çizgi kuş uçuşu mesafeyi gösterir. Eş yükselti aralığı 10 m.</div></div>
@@ -270,6 +290,8 @@ body.driving footer{display:none}
 <dialog id="places" aria-labelledby="atlasTitle">
  <h2 id="atlasTitle">İzmit haritası</h2><button class="close" aria-label="Kapat">×</button>
  <button id="go33" title="Alemdar durağına git · Umuttepe yönü"><kbd>33</kbd>Alemdar durağı</button>
+ <div class="parkTabs"><button id="atlasCity">İzmit Çarşı</button><button id="atlasSeka">Sekapark</button><button id="atlasCampus" aria-pressed="false">Umuttepe</button></div>
+ <p id="regionHint" hidden style="margin:0 0 9px;color:#ffdf98;font-size:13px"></p>
  <canvas id="atlas" width="1800" height="700" aria-label="Şehir planı ve konumun"></canvas>
  <div id="destinations">
  <button><kbd>1</kbd> Yürüyüş Yolu</button>
@@ -279,10 +301,12 @@ body.driving footer{display:none}
  <button><kbd>5</kbd> Analiz Özel Öğretim</button>
  <button><kbd>6</kbd> Milli İrade Meydanı</button>
  </div>
+ <div id="parkStops" hidden></div>
+ <div class="sekaCredits">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap katkıcıları</a> · Sekapark</div>
 
 </dialog>
 <section id="journeyPanel" hidden class="glass" style="position:fixed;left:50%;bottom:18%;transform:translateX(-50%);z-index:20;padding:16px;max-width:90%;text-align:center">
-<strong id="route33">33 · Yolcu kamerası</strong><p>Temsili güzergâh · 5 saniye</p><p id="journeyStatus" aria-live="polite"></p><progress id="journeyProgress" max="1" value="0"></progress><button id="journeyExit" disabled>Varışta in</button></section>
+<strong id="route33">33 · Yolcu kamerası</strong><p id="rideDescription">Temsili güzergâh · 5 saniye</p><p id="journeyStatus" aria-live="polite"></p><progress id="journeyProgress" max="1" value="0"></progress><button id="journeyExit" disabled>Varışta in</button> <button id="tramNext" hidden></button></section>
 
 <button id="levels" class="glass" hidden>Kat seç</button>
 <button id="action" hidden></button>
@@ -296,7 +320,7 @@ body.driving footer{display:none}
 <footer class="glass">
  <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Yürü</span>
  <span><kbd>Shift</kbd> Koş</span>
- <span><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 2v8M5 10h14"/></svg>Tıkla ve bak</span>
+ <span><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 2v8M5 10h14"/></svg>Tıkla ve fareyle bak</span>
  <span><kbd>C</kbd> Kamera</span>
  <span><kbd>M</kbd> Harita</span>
 </footer>
@@ -309,23 +333,36 @@ body.driving footer{display:none}
 <script src="three.min.js"></script>
 <script src="binalar.js"></script>
 <script src="sahil.js"></script>
+<script src="world.js"></script>
+<script src="seka-plan.js"></script>
+<script src="seka-detail.js"></script>
+<script src="seka-outdoors.js"></script>
+<script src="seka-activities.js"></script>
+<script src="seka-transit.js"></script>
+<script src="seka-places.js"></script>
+<script src="seka-waterfront.js"></script>
+<script src="seka-explore.js"></script>
+<script src="sekapark.js"></script>
 <script src="yayalar.js"></script>
 <script src="analiz.js"></script>
 <script data-src="umuttepe-osm.js"></script>
 <script data-src="umuttepe-dem.js"></script>
 <script data-src="umuttepe-trees.js"></script>
-<script src="world.js"></script>
 <script data-src="faculties.js"></script>
 <script data-src="campus-detail.js"></script>
 <script data-src="campus-traffic.js"></script>
 <script data-src="traffic-plan.js"></script>
-<script data-src="campus-car.js"></script>
+<script src="campus-car.js"></script>
+<script src="player-drive.js"></script>
+<script src="sekapark-drive.js"></script>
 <script data-src="campus-life.js"></script>
 <script data-src="campus-shops.js"></script>
 <script data-src="campus-north.js"></script>
 <script data-src="campus-square.js"></script>
+<script data-src="campus-cafes.js"></script>
 <script data-src="campus.js"></script>
 <script src="transit.js"></script>
+<script src="akcaray.js"></script>
 <script src="environment.js"></script>
 <script src="cinema.js"></script>
 <script src="online.js"></script>

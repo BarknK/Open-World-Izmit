@@ -1,6 +1,16 @@
 'use strict';
 // Metric local azimuthal equidistant projection. East = +X, south = +Z.
 // Data attribution, elevation processing and selection rules in WP09.txt.
+function relaxGrade(G,cells,values,passes){
+ for(let pass=0;pass<passes;pass++){
+  const prev=values.slice();
+  for(const [q,k] of cells){
+   const avg=(prev[q-1]+prev[q+1]+prev[q-G.w]+prev[q+G.w])/4;
+   values[q]+=(avg-prev[q])*k*.62;
+  }
+ }
+ for(const [q] of cells)G.cm[q]=Math.round(values[q]);
+}
 function createCampusMap(){
  // Convert geographic coordinates once, keeping avatar and building heights in game metres.
  const S=World.scale,point=([x,z])=>[S*x,S*z],rings=r=>r.map(row=>row.map(point));
@@ -53,9 +63,10 @@ function createCampusMap(){
   b.go=[x+nx*4,z+nz*4];
  }
  const square=campusSquare(buildings,point);
+ const cafes=campusCafes(buildings,point);
  roads.push(
-  ['footway',[[300,320],[301,334],[293,347],[282,342]].map(point),'stage-east','Amfi yolu',2.4],
-  ['footway',[[293,347],[273,357],[252,369],[234,378]].map(point),'stage-west','Amfi yolu',2.4]
+  ['footway',[[300,320],[312,337],[304,345],[290,350]].map(point),'stage-east','Amfi yolu',2.4],
+  ['footway',[[290,350],[273,365],[252,369],[234,378]].map(point),'stage-west','Amfi yolu',2.4]
  );
  const store=buildings.find(b=>b.id===912683467);
  const storePlan=kouStoreLayout(store);
@@ -67,10 +78,10 @@ function createCampusMap(){
  const north=campusNorth({point,S,bound,roads,buildings,areas}),bridge=north.bridge;
  const boulevard=boulevardLayout(buildings,point,areas);
  const facultyApproach=Faculties.approachTest(buildings);
- const approach=(x,z)=>square.reserve(x,z)||north.approach(x,z)||storeApproach(x,z)||facultyApproach(x,z)||boulevard.approach(x,z)||
-  Math.hypot(x-373.72*S,z-87*S)<9||Math.hypot(x-759.74*S,z-260.27*S)<12;
- const cinemaBuilding=buildings.find(b=>b.id===1056238452);
- const screen=cinemaBuilding&&Cinema.placement(cinemaBuilding);
+ const approach=(x,z)=>cafes.reserve(x,z)||square.reserve(x,z)||north.approach(x,z)||storeApproach(x,z)||facultyApproach(x,z)||boulevard.approach(x,z)||
+  Math.hypot(x-64*S,z+S)<12||Math.hypot(x-88*S,z+S)<10||Math.hypot(x+415*S,z-143*S)<17||
+  Math.hypot(x-373.72*S,z-87*S)<10||Math.hypot(x-759.74*S,z-260.27*S)<12;
+ const screen=Cinema.placement(square.arena);
  const cinemaSightline=(x,z)=>{
   if(!screen)return false;
   const dx=x-screen.x,dz=z-screen.z;
@@ -79,10 +90,7 @@ function createCampusMap(){
  };
  const trees=KOUTREES.map(([x,z,s])=>[x*S,z*S,s]).filter(p=>!housing(...p)&&!approach(p[0],p[1])&&
   !(p[0]>5&&p[0]<57&&p[1]>-34&&p[1]<5));
- const obstructingTrees=new Set(trees.filter(([x,z])=>cinemaSightline(x,z))
-  .sort(([ax,az],[bx,bz])=>Math.hypot(ax-screen.x,az-screen.z)-Math.hypot(bx-screen.x,bz-screen.z)).slice(0,2));
- // The same tree list supplies the map, models and collision.
- for(let i=trees.length-1;i>=0;i--)if(obstructingTrees.has(trees[i]))trees.splice(i,1);
+
  // The boulevard and campus road enclose an off-campus strip. Keep the
  // original rear corners. Set back the café frontage for the scaled road
  // and pavement, including its canopy and fast-travel point.
@@ -96,6 +104,15 @@ function createCampusMap(){
  cafe.go=[cx+nx*2.8,cz+nz*2.8];
  // An OSM gate outline represents the roof spanning both lanes.
  // Tie the model, wall endpoints and collision to the same posts.
+ const aGate=buildings.find(b=>b.id===1058347153);
+ aGate.gate={letter:'A',posts:[[52,-1],[62.8,-1],[74.95,-1]].map(point)};
+ // D spans two skewed access roads. Align the checkpoint to their median
+ // and keep the full carriageway free on each side, including the bends.
+ const dGate=buildings.find(b=>b.id===1058355056);
+ const dAt=u=>point([-414.84+.854*u,143.24+.52*u]);
+ dGate.n='Kocaeli Üniversitesi Umuttepe D Kapısı';
+ dGate.gate={letter:'D',posts:[dAt(-10.94),dAt(0),dAt(10.94)]};
+ dGate.go=point([-425,149.5]);
  const bGate=buildings.find(b=>b.id===1058347250);
  bGate.gate={letter:'B',posts:[[363.37,87],[373.72,87],[384.07,87]].map(point)};
  const cGate=buildings.find(b=>b.id===1058347317);
@@ -127,7 +144,7 @@ function createCampusMap(){
  const spawn={x:25*S,z:-28*S},hospital={x:-216.25*S,z:52.87*S};
  const stop={n:'Umuttepe Peronlar',go:[spawn.x,spawn.z],c:[spawn.x,spawn.z],k:'33',id:'peron'};
  const last={n:'KOÜ Hastane',go:[hospital.x,hospital.z],c:[hospital.x,hospital.z],k:'33',id:'son'};
- const destinations=[stop,last,bridge.destination,square.arena,...buildings.filter(b=>b.n&&b.id!==5846753).concat(boulevard.shops).sort((a,b)=>a.n.localeCompare(b.n,'tr'))];
+ const destinations=[stop,last,bridge.destination,square.arena,cafes.squareCafe,...buildings.filter(b=>b.n&&b.id!==5846753).concat(boulevard.shops).sort((a,b)=>a.n.localeCompare(b.n,'tr'))];
  const furniture=[
  {x:spawn.x-6,z:spawn.z+1,type:'bench',name:'Peron bankı',body:'Yürüyüşe kısa bir ara ver.'},
  {x:spawn.x+7,z:spawn.z+2,type:'map',name:'Yerleşke planı',body:'H ile kampüs haritasını aç. Yapı adını arayarak haritada işaretleyebilir veya yakınına gidebilirsin.'},
@@ -145,12 +162,13 @@ function createCampusMap(){
  // terrain mesh and collision sampler both read these same edited vertices.
  G.cm=G.cm.slice();
  north.grade(G);
- function gradeLanding(cx,cz,inner,outer,dx=0,dz=0,slope=0){
+ function gradeLanding(cx,cz,inner,outer,dx=0,dz=0,slope=0,axis=null){
   const x=cx*S,z=cz*S,level=(groundAlt(x,z)-389*(1-S))/S;
   for(let i=Math.floor((x-G.x-outer)/G.step);i<=(x-G.x+outer)/G.step;i++)
    for(let j=Math.floor((z-G.z-outer)/G.step);j<=(z-G.z+outer)/G.step;j++){
     const a=G.x+i*G.step-x,c=G.z+j*G.step-z;
-    const k=Math.max(0,Math.min(1,(outer-Math.hypot(a,c))/(outer-inner)));
+    const front=axis===null?0:Math.max(0,-a*Math.sin(axis)-c*Math.cos(axis));
+    const k=Math.max(0,Math.min(1,(outer-Math.hypot(a,c)-front*.54)/(outer-inner)));
     const target=level+(a*dx+c*dz)*slope/S;
     const q=i+j*G.w;
     G.cm[q]=Math.round(G.cm[q]+k*k*(3-2*k)*(target*100-G.cm[q]));
@@ -166,15 +184,41 @@ function createCampusMap(){
  gradeLanding(588.1,135.75,11,18);
  gradeLanding(452,51,4,9);
  gradeLanding(385,78.5,3.5,7);
+ gradeLanding(-414.84,143.24,10,24,-.52,.854,.028);
  gradeLanding(-43.11,25.18,11.8,16);
  gradeLanding(289.71,238.73,5.8,11.5);
  gradeLanding(257.32,221.43,4,8,.667,.745,-.19);
  gradeLanding(230.88,233.1,3.5,7.5,-.77,.64,.08);
  gradeLanding(576.715,260.69,4.6,8.5,-.423,-.906,-.055);
- gradeLanding(282,342,17.3,23);
+ // Keep the seat foundations level. On the screen side return to
+ // the slope sooner, before reaching the two lanes below the stage.
+ const stage=World.amphitheatre;
+ gradeLanding(stage.x,stage.z,21.6,33,0,0,0,stage.axis);
  gradeLanding(556.5,228,6.5,10);
+ gradeLanding(329.31,179.79,8.2,14);
+ gradeLanding(-22.16,287.84,8.1,13);
+ gradeLanding(150.32,59.3,14,20);
  gradeLanding(600,258,7.2,12);
  gradeLanding(67.08,257,6.5,10);
+ north.smoothRoads(G);
+ // Keep the crossfall small through the downhill bend below the amfi.
+ // Start the descent before the bend so the remaining rise is gradual.
+ const joins=[];
+ for(let j=1;j<G.d-1;j++)for(let i=1;i<G.w-1;i++){
+  const x=G.x+i*G.step,z=G.z+j*G.step,q=i+j*G.w;
+  const gate=Math.hypot(x+415*S,z-143*S);
+  const u=x/S,v=z/S;
+  const middle=389-.006*Math.max(0,u-269)**2;
+  const road=Math.max(0,Math.min(1,(u-195)/36,(325-u)/31,(26-Math.abs(v-middle))/15));
+  const blend=road*road*(3-2*road);
+  if(blend){
+   const level=367+Math.max(0,303-u)*.094;
+   G.cm[q]+=blend*((389+(level-389)/S)*100-G.cm[q]);
+  }
+  const k=Math.max(blend,Math.min(1,(37-gate)/14));
+  if(k>0)joins.push([q,k]);
+ }
+ relaxGrade(G,joins,G.cm,8);
  const stageLevel=groundAlt(...square.arena.c)+.085;
  const hill=campusHillPaths(roads,groundAlt);
  const storeLevel=groundAlt(...storePlan.at(0,0));
@@ -203,7 +247,7 @@ function createCampusMap(){
    }
  }
  for(const b of buildings){
-  if(b.id===1058347153||b.gate)continue;
+  if(b.gate)continue;
   const footprint=b.store?storePlan.solid:b.r;
   const xs=footprint[0].map(p=>p[0]),zs=footprint[0].map(p=>p[1]);
   const edges=footprint.flatMap(r=>r.map(([x,z],i)=>{
@@ -298,6 +342,7 @@ function createCampusMap(){
  }
  // Preserve separate mapped POIs (including engineering wings) without assigning them invented footprints.
  for(const [n,x,z,id] of pois){
+  if([9721659612,9721698019].includes(id))continue; // obsolete Cafe Park and duplicate Packet Burger pins
   if(housing(x,z)||destinations.some(b=>b.n===n||b.alias===n))continue;
   if(id===1238841418||id===1426868386){
    const building=buildings.find(b=>b.id===5846753);
@@ -368,6 +413,7 @@ function createCampusMap(){
    c.setLineDash([3,5]);c.lineWidth=.25;c.strokeStyle='#f7f4d8';
    for(const [k,r,,,w] of roads)if(w>=6){path(c,r,false);c.stroke();}
    c.setLineDash([]);
+   path(c,boulevardDivider(roads),false);c.lineWidth=.32;c.strokeStyle='#fff';c.stroke();
    for(const [x,z,s] of trees){c.beginPath();c.ellipse(x-1.2*s,z-.8*s,3.6*s,2.7*s,.45,0,Math.PI*2);c.fillStyle='#23432c50';c.fill();}
    c.save();c.translate(-3,-2);c.fillStyle='#29333341';for(const b of buildings){path(c,b.r[0]);c.fill();}c.restore();
   }else{
@@ -385,9 +431,9 @@ function createCampusMap(){
   }
  }
  function create(T){
-  const scene=new T.Scene();scene.background=new T.Color(0x96d2f6);scene.fog=new T.FogExp2(0xc5deea,.00345);
-  scene.add(new T.HemisphereLight(0xfff9eb,0xb1c3c7,1.85));
-  const light=new T.DirectionalLight(0xffe9c6,1.85);light.castShadow=true;
+  const scene=new T.Scene();daylightSky(scene);scene.fog=new T.FogExp2(0xc5deea,.00345);
+  scene.add(new T.HemisphereLight(0xecf6ff,0xc0b8a4,1.66));
+  const light=new T.DirectionalLight(0xffe6bc,2.14);light.castShadow=true;
   light.shadow.mapSize.set(shadowSize,shadowSize);
   Object.assign(light.shadow.camera,{left:-49,right:49,bottom:-49,top:49,near:2,far:165});
   light.shadow.normalBias=.035;light.shadow.bias=-.00022;
@@ -455,9 +501,13 @@ function createCampusMap(){
   const roof=new T.MeshLambertMaterial({color:0x697a81,side:T.DoubleSide});
   const geometry={column:new T.CylinderGeometry(.5,.5,1,12),crown:new T.DodecahedronGeometry(.5),pine:new T.ConeGeometry(.5,1,9)};
   for(const b of buildings){
-   if(b.id===1058347153||b.gate)continue;
+   if(b.gate)continue;
    if(b.id==='cigkofte'){
     buildCigkofte({b,part,board,geometry,alt,obstacle});
+    continue;
+   }
+   if(b.cafe){
+    cafes.build({b,scene,T,part,alt,obstacle,geometry,roadClear,allowed,canvas,tex});
     continue;
    }
    if(b.store){
@@ -502,7 +552,7 @@ function createCampusMap(){
     continue;
    }
    addCampusFacade({b,base,top,part,board,alt});
-   if(b.id===1056238452)Cinema.install(scene,b,alt,part,obstacle);
+
    if(b.entries){
     for(const entry of b.entries)
      Faculties.portal({scene,poles,b,entry,part,board,alt,top,obstacle,allowed,roadClear,geometry});
@@ -510,6 +560,7 @@ function createCampusMap(){
    }
    if(style.pattern==='market'){
     addMarketEntrance({b,part,alt,scene,tex,canvas});
+    cafes.arcade({b,scene,T,part,alt,obstacle,geometry,roadClear,allowed,canvas,tex});
     continue;
    }
    if(b.door&&style.pattern!=='gate'&&style.pattern!=='dining'){
@@ -572,6 +623,7 @@ function createCampusMap(){
     o.collider=poles.register(x,y,z,[post],panels,'sign',o.collider);
    }
   }
+  Cinema.install(scene,square.arena,alt,part,obstacle);
   square.build({T,scene,part,obstacle,level:stageLevel,geometry});
   renderNorthGround({north,poles,point,part,geometry,alt,obstacle,roadClear,allowed,board});
   renderFootbridge({bridge,part,board,alt,geometry,obstacle});
@@ -634,7 +686,10 @@ function createCampusMap(){
   const label=goal?goal.n+' · '+Math.round(distance(goal,p))+' m':title;
   const el=document.getElementById('location');if(el.textContent!==label)el.textContent=label;
  }
- function init(getPosition,move,reset){
+ function init(getPosition,move,reset,preview=false){
+  document.getElementById('kouPreviewHint').hidden=!preview;
+  document.getElementById('kouMark').hidden=preview;
+  document.getElementById('kouClear').hidden=preview;
   const el=id=>document.getElementById(id),dlg=el('campusPlan'),list=el('kouList'),search=el('kouSearch'),atlas=el('kouAtlas');
   const norm=s=>s.replace(/koü/gi,'Kocaeli Üniversitesi').toLocaleLowerCase('tr-TR').replaceAll('ı','i').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   function redraw(){
@@ -642,18 +697,21 @@ function createCampusMap(){
    c.drawImage(cached(),0,0,atlas.width,atlas.height);
    const px=x=>(x-west)/(1.5*S),pz=z=>(z-G.z)/(1.5*S);
    for(const b of destinations)dot(c,px(b.c[0]),pz(b.c[1]),3.6,b.shop||b.store?'#c16a38':'#264e55');
-   c.strokeStyle='#163841';c.lineWidth=3;c.setLineDash([7,6]);c.beginPath();c.moveTo(px(p.x),pz(p.z));c.lineTo(px(focus.go[0]),pz(focus.go[1]));c.stroke();c.setLineDash([]);
-   c.save();c.translate(px(p.x),pz(p.z));Online.dots(c,p.x,p.z,1/(1.5*S),0,Infinity);c.restore();
-   dot(c,px(focus.c[0]),pz(focus.c[1]),12,'#e56531');dot(c,px(p.x),pz(p.z),9,'#1275c8');
+   if(!preview){
+    c.strokeStyle='#163841';c.lineWidth=3;c.setLineDash([7,6]);c.beginPath();c.moveTo(px(p.x),pz(p.z));c.lineTo(px(focus.go[0]),pz(focus.go[1]));c.stroke();c.setLineDash([]);
+    c.save();c.translate(px(p.x),pz(p.z));Online.dots(c,p.x,p.z,1/(1.5*S),0,Infinity);c.restore();
+    dot(c,px(p.x),pz(p.z),9,'#1275c8');
+   }
+   dot(c,px(focus.c[0]),pz(focus.c[1]),12,'#e56531');
    c.fillStyle='#15373d';c.textAlign='center';c.font='bold 22px sans-serif';
    for(const [x,y,s] of [[80,81,'K ↑'],[552,74,'UMUTTEPE'],[998,911,'100 m']])c.fillText(s,x,y);
    c.fillRect(965,920,100/(1.5*S),5);
    c.font='bold 21px sans-serif';c.lineWidth=6;c.strokeStyle='#fbfaf1';c.lineJoin='round';
-   for(const [x,z,label] of [[226,67,'İletişim'],[290,166,'Siyasal · İşletme'],[323,262,'Eğitim'],[437,184,'Fen B'],[-88,389,'Fen A'],[-240,33,'Tıp'],[-755,900,'Sağlık Bilimleri'],[-180,943,'Spor Bilimleri'],[-31,1010,'İlahiyat'],[-255,-196,'Hastane'],[23,-68,'Peronlar'],[-194,259,'Teknoloji'],[77,330,'Kütüphane'],[572,378,'Yemekhane'],[86,-22,'A Kapısı'],[262,-75,'Yurtlar'],[377,102,'B Kapısı'],[542,3,'Avlu Residence'],[549,-210,'Gazi Süleyman Paşa Yurdu'],[-40,43,'KOÜ Store'],[153,427,'Mühendislik'],[435,307,'Hukuk'],[606,237,'Şok Market'],[114,115,'Rektörlük']]){
+   for(const [x,z,label] of [[226,67,'İletişim'],[290,166,'Siyasal · İşletme'],[323,262,'Eğitim'],[437,184,'Fen B'],[-88,389,'Fen A'],[-240,33,'Tıp'],[-755,900,'Sağlık Bilimleri'],[-180,943,'Spor Bilimleri'],[-31,1010,'İlahiyat'],[-255,-196,'Hastane'],[23,-68,'Peronlar'],[-194,259,'Teknoloji'],[77,330,'Kütüphane'],[572,378,'Yemekhane'],[86,-22,'A Kapısı'],[262,-75,'Yurtlar'],[377,102,'B Kapısı'],[-432,141,'D Kapısı'],[542,3,'Avlu Residence'],[549,-210,'Gazi Süleyman Paşa Yurdu'],[-40,43,'KOÜ Store'],[153,427,'Mühendislik'],[435,307,'Hukuk'],[606,237,'Şok Market'],[114,115,'Rektörlük']]){
     c.strokeText(label,px(S*x),pz(S*z));c.fillText(label,px(S*x),pz(S*z));
    }
    el('kouName').textContent=focus.n;
-   el('kouMeta').textContent=Math.round(distance(focus,p))+' m kuş uçuşu  ·  '+(focus.shop?'Prof. Baki Komşuoğlu Bulvarı · '+focus.address:focus.h? focus.h+' m '+({height:'OSM yüksekliği',estimate:'tahmini yükseklik',levels:'kat sayısından'})[focus.src]:focus.k==='poi'?'OSM yer işareti':focus.k==='bridge'?'B Kapısı · Yaya üst geçidi':focus.k==='stairs'?'Yaya bağlantısı':'Hat 33');
+   el('kouMeta').textContent=Math.round(distance(focus,p))+' m kuş uçuşu  ·  '+(focus.shop?'Prof. Baki Komşuoğlu Bulvarı · '+focus.address:focus.h? focus.h+' m '+({height:'OSM yüksekliği',estimate:'tahmini yükseklik',levels:'kat sayısından'})[focus.src]:focus===cafes.squareCafe?'Gençlik Meydanı · ŞOK arka cephesi':focus.k==='poi'?'OSM yer işareti':focus.k==='bridge'?'B Kapısı · Yaya üst geçidi':focus.k==='stairs'?'Yaya bağlantısı':'Hat 33');
   }
   function fill(){
    const term=norm(search.value.trim()),p=getPosition();
@@ -673,21 +731,23 @@ function createCampusMap(){
    const selected=buildings.find(b=>b.n&&contains(b.r[0],x,z));
    const nearest=(a,b)=>ds(a)<ds(b)?a:b;
    const shop=boulevard.shops.filter(b=>ds(b)<2.5).sort((a,b)=>ds(a)-ds(b))[0];
-   focus=shop||(selected?.id===5846753?destinations.filter(b=>b.block).reduce(nearest):selected||destinations.reduce(nearest));
+   focus=ds(cafes.squareCafe)<2.8?cafes.squareCafe:shop||(selected?.id===5846753?destinations.filter(b=>b.block).reduce(nearest):selected||destinations.reduce(nearest));
    redraw();
   };
   search.oninput=fill;
   el('kouMark').onclick=()=>{goal=focus;dlg.close();};
   el('kouClear').onclick=()=>{goal=null;dlg.close();};
   el('kouGo').onclick=()=>{if(!allowed(...focus.go))return;goal=null;dlg.close();move(focus);};
-  el('kouClose').onclick=()=>dlg.close();dlg.onclose=reset;
+  el('kouClose').onclick=()=>dlg.close();dlg.onclose=()=>{reset();if(preview)Regions.discardPreview();};
   return ()=>{if(dlg.open){dlg.close();return;}reset();search.value='';focus=goal||stop;fill();dlg.showModal();};
  }
- function dispose(){
+ function dispose(preview=false){
   if(plan)plan.width=plan.height=1;
   plan=null;index.clear();
   document.getElementById('kouList').replaceChildren();
-  for(const key of ['kouAtlas','kouMark','kouClear','kouGo','kouClose','drive'])document.getElementById(key).onclick=null;
+  for(const key of ['kouAtlas','kouMark','kouClear','kouGo','kouClose'])document.getElementById(key).onclick=null;
+  if(!preview)document.getElementById('drive').onclick=null;
+  document.getElementById('campusPlan').onclose=null;
   document.getElementById('kouSearch').oninput=null;
  }
  return {dispose,scale:S,bridge,walls,point,spawn,hospital,buildings,roads,destinations,stop,last,furniture,create,draw,init,alt,allowed,carClear,clear:()=>{goal=null;prev=-1000;}};

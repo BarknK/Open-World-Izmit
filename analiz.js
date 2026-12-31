@@ -546,7 +546,7 @@ function setupSchool(){
   for(const id of ['places','chat','lift']){
     const d=$(id);
     d.querySelector('.close').onclick=()=>d.close();
-    d.onclose=()=>{if(id==='places')$('travel').setAttribute('aria-expanded','false');};
+    d.onclose=()=>{if(id==='places')$('travel').setAttribute('aria-expanded',String($('campusPlan').open));};
   }
   $('levels').onclick=openLift;
   $('action').onclick=interact;
@@ -554,16 +554,25 @@ function setupSchool(){
   $('atlas').onclick=e=>{
     const b=$('atlas').getBoundingClientRect();
     const x=(e.clientX-b.left)*900/b.width,y=(e.clientY-b.top)*350/b.height;
-    const idx=atlasPins.findIndex(([u,v])=>Math.hypot(u-x,v-y)<21);
+    const idx=atlasPins.findIndex(([u,v,w])=>w?Math.abs(x-u)<w&&Math.abs(y-v)<16:Math.hypot(u-x,v-y)<21);
     if(idx>=0)visit(idx);
   };
 }
 
+let cityAtlas=null;
 const atlasPins=[];
-function drawAtlas(){
+function drawAtlas(park=false){
   const c=$('atlas').getContext('2d');
   const X=z=>105-z*1.065,Y=x=>82+x*1.24;
   c.setTransform(2,0,0,2,0,0);
+  const here=Regions.current()===(park?'seka':'city');
+  $('atlasTitle').textContent=park?'Sekapark':'İzmit Çarşı';
+  $('regionHint').hidden=here;
+  $('regionHint').textContent=(park?'Sekapark’a':'Çarşı’ya')+' geçmek için haritadan veya listeden bir nokta seç.';
+  $('destinations').hidden=park;$('parkStops').hidden=!park;
+  $('atlasCity').setAttribute('aria-pressed',String(!park));
+  $('atlasSeka').setAttribute('aria-pressed',String(park));
+  if(park){Sekapark.atlas(c,atlasPins);return;}
   function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h);}
   function dot(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,tau);c.fill();}
   function label(s,x,y,size=14,color='#274d51',align='left'){
@@ -576,13 +585,13 @@ function drawAtlas(){
   rect(0,Y(99),307,7,'#97a5a6');
   rect(0,Y(46),307,10,'#5d8c8b');
   rect(0,Y(49),307,2,'#f6e7ba');
-  for(const b of coastBlocks)rect(X(b.z+b.d/2),Y(b.x-b.w/2),b.d*1.065,b.w*1.24,'#c1b8a9');
+  for(const b of cityAtlas.blocks)rect(X(b.z+b.d/2),Y(b.x-b.w/2),b.d*1.065,b.w*1.24,'#c1b8a9');
   rect(X(bridgeZ)-4,Y(61),8,111,'#fff7d8');
   rect(X(pierZ)-5,Y(150),10,33,'#d8aa77');
   rect(33,Y(-10),836,32,'#fff9e6');
   rect(33,Y(6),836,7,'#929e9c');
   rect(33,Y(2),836,3,'#db957b');
-  for(const s of shops)rect(X(s.z+s.w/2),Y(s.x<0?s.x-14:s.x),s.w*1.065-1,17,s.name==='Analiz'?'#cc6c45':'#c1b8a9');
+  for(const s of cityAtlas.shops)rect(X(s.z+s.w/2),Y(s.x<0?s.x-14:s.x),s.w*1.065-1,17,s.name==='Analiz'?'#cc6c45':'#c1b8a9');
   for(let z=-659;z<13;z+=10)dot(X(z),Y(-4),2.5,'#7da978');
   rect(X(-678)-4,35,9,110,'#94a2a0');
   rect(X(-669),Y(16),40,41,'#aec892');
@@ -604,8 +613,10 @@ function drawAtlas(){
   rect(384,198,4,45,'#bfbaab');
   label('Numaralı noktalardan birine dokun',404,208,16);
   label('veya 1–6 tuşlarıyla oraya git.',404,232,15,'#526c6c');
-  dot(747,220,9,'white');dot(747,220,6,'#e45b32');
-  label('Buradasın',764,220,15);
+  if(here){
+   dot(747,220,9,'white');dot(747,220,6,'#e45b32');
+   label('Buradasın',764,220,15);
+  }
   atlasPins.length=0;
   destinations.forEach(([x,z],i)=>{
     const u=X(z),v=Y(x)-16;
@@ -613,6 +624,7 @@ function drawAtlas(){
     dot(u,v,15,'#fffdf4');dot(u,v,13,'#124953');
     label(i+1,u,v,16,'white','center');
   });
+  if(!here)return;
   const x=floorIndex<0?pos.x:entrance.x,z=floorIndex<0?pos.z:entrance.z;
   dot(X(z),Y(x),8,'white');dot(X(z),Y(x),5.7,'#e45b32');
 }

@@ -15,11 +15,11 @@ const publicFiles=new Set(['izmit.html','hud.css','izmit.mp3','three.LICENSE.txt
 const mime={css:'text/css; charset=utf-8',html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',mp3:'audio/mpeg',pdf:'application/pdf',txt:'text/plain; charset=utf-8'};
 
 function state(p){
- if(!p||!['city','campus','bus'].includes(p.zone)||typeof p.car!=='boolean'||
+ if(!p||!World.zones.includes(p.zone)||typeof p.car!=='boolean'||
     !Number.isInteger(p.floor)||p.floor< -1||p.floor>3||
     ![p.x,p.y,p.z,p.angle].every(Number.isFinite)||
     Math.max(Math.abs(p.x),Math.abs(p.z))>2400||Math.abs(p.y)>800||Math.abs(p.angle)>7)return null;
- return {zone:p.zone,car:p.zone==='campus'&&p.car,floor:p.floor,x:p.x,y:p.y,z:p.z,angle:p.angle,steer:p.car&&Number.isFinite(p.steer)?Math.max(-.7,Math.min(.7,p.steer)):0,brake:!!p.car&&!!p.brake,speed:p.car&&Number.isFinite(p.speed)?Math.max(-8,Math.min(34,p.speed)):0};
+ return {zone:p.zone,...(p.zone==='campus'&&!p.car&&p.sitting===true&&World.nearCinema(p)?{sitting:true}:{}),...(p.zone==='seka'&&!p.car&&p.bike===true?{bike:true}:{}),car:!!World.driveArea(p)&&p.car,floor:p.floor,x:p.x,y:p.y,z:p.z,angle:p.angle,steer:p.car&&Number.isFinite(p.steer)?Math.max(-.7,Math.min(.7,p.steer)):0,brake:!!p.car&&!!p.brake,speed:p.car&&Number.isFinite(p.speed)?Math.max(-8,Math.min(34,p.speed)):0};
 }
 // No provider-specific player count is assumed. If known, leave ten percent free.
 function playerLimit(raw){
@@ -41,7 +41,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
   presence.push({id:++presenceSequence,text:slot.name+(joined?' oyuna katıldı.':' oyundan ayrıldı.')});
   if(presence.length>200)presence.shift();
  }
- // Only the YouTube ID and server clock are shared. No media passes through Node.
+ // Share the playback timeline, never the media stream.
  let show=null,showVersion=0,changedAt=-Infinity;
  function cinemaSync(slot,data,time){
   if(slot.pose.zone!=='campus')return {};
@@ -51,13 +51,22 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    if(action.seq===slot.cinemaAck?.seq)cinemaAck=slot.cinemaAck;
    else{
     const {video,seq,live}=action;
+    const now=(time-epoch)/1000;
     let error='';
-    if(typeof video!=='string'||video!==''&&!/^[a-zA-Z0-9_-]{11}$/.test(video))error='Geçersiz video.';
-    else if(Math.hypot(slot.pose.x-18,slot.pose.z+20.16)>94)error='Yayını değiştirmek için A Kapısı peronlarına yaklaş.';
+    if(!World.nearCinema(slot.pose))error='Yayını değiştirmek için Açık Hava Amfisi’ne yaklaş.';
+    else if(action.op==='control'){
+     if(!show||show.live||action.version!==showVersion)error='Yayın değişti. Tekrar dene.';
+     else if(show.owner!==slot.uid)error='Oynatmayı yayını başlatan kişi yönetiyor.';
+     else if(!Number.isFinite(action.offset)||action.offset<0||action.offset>604800||typeof action.paused!=='boolean')error='Geçersiz oynatma konumu.';
+     else{
+      show={...show,offset:action.offset,at:now,paused:action.paused};
+      showVersion++;
+     }
+    }else if(typeof video!=='string'||video!==''&&!/^[a-zA-Z0-9_-]{11}$/.test(video))error='Geçersiz video.';
     else if(time-changedAt<3000&&!(video===''&&show?.owner===slot.uid))error='Yayını değiştirmek için birkaç saniye bekle.';
     else{
      changedAt=time;showVersion++;
-     show=video?{video,live:live===true,at:(time-epoch)/1000,name:slot.name,owner:slot.uid}:null;
+     show=video?{video,live:live===true,at:now,offset:0,paused:false,id:showVersion,name:slot.name,owner:slot.uid}:null;
     }
     slot.cinemaAck=cinemaAck={seq,error};
    }
@@ -65,8 +74,8 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
   if(data.cinemaVersion===showVersion)return {cinemaAck};
   return {cinemaAck,cinemaVersion:showVersion,show};
  }
- let chatSequence=0,memberSequence=0,rosterVersion=0,hitVersion=0;
- const rooms=new Map(['city','campus','bus'].map(zone=>[zone,new Map()]));
+ let chatSequence=0,memberSequence=0,rosterVersion=0;
+ const rooms=new Map(World.zones.map(zone=>[zone,new Map()]));
  const snapshots=new Map();
  function drop(token){
   const slot=slots.get(token);
@@ -85,7 +94,11 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
   if(time>=reapAt){
    reapAt=time+200;
    for(const [token,s] of slots)if(time-s.time>15000)drop(token);
-   for(const [id,h] of hits)if((time-epoch)/1000-h.at>(id>=World.firstPole?World.poleLifetime:5)){hits.delete(id);hitVersion++;}
+   for(const events of hits.values())for(const [id,h] of events.items){
+    if((time-epoch)/1000-h.at>(id>=World.firstPole?World.poleLifetime:5)){
+     events.items.delete(id);events.version++;
+    }
+   }
   }
   if(performance.now()-checkAt>=3000){
    const load=performance.eventLoopUtilization(baseline).utilization;
@@ -97,15 +110,15 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
   if(!rooms.get('city').size&&!rooms.get('campus').size){last=time;return;}
   snapshots.clear();
   const active=[];
-  for(const s of slots.values())if(s.pose.zone!=='bus')active.push(s.pose);
+  for(const s of slots.values())if(World.hasTraffic(s.pose.zone))active.push(s.pose);
   // Bound catch-up after the server has been idle.
   let elapsed=Math.min(.8,(time-last)/1000);
   while(elapsed>0){const dt=Math.min(.05,elapsed);traffic.step(dt,active);elapsed-=dt;}
   last=time;
  }
- function driver(id){
+ function driver(id,zone){
   if(!Number.isSafeInteger(id))return null;
-  const s=rooms.get('campus').get(id);
+  const s=rooms.get(zone).get(id);
   return s?.pose?.car&&!s.ride?s:null;
  }
  // Acknowledged deltas. Lost responses force a complete room refresh.
@@ -116,7 +129,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
   const players=[],removed=[];
   if(zone!=='bus')for(const s of room.values()){
    if(data.delta&&s===slot)continue;
-   const d=s.ride&&driver(s.ride);
+   const d=s.ride&&driver(s.ride,zone);
    const src=d||s;
    const p=src.pose,old=slot.sent.get(s.id);
    if(old&&old.uid===s.uid&&old.revision===src.revision&&old.source===src.uid&&old.seat===(d?s.seat:0))continue;
@@ -131,27 +144,34 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    out.roster=Array.from(slots.values(),s=>({id:s.id,name:s.name}));
    slot.rosterVersion=rosterVersion;
   }
-  if(zone!=='bus'&&(full||slot.trafficAt!==last)){
+  if(World.hasTraffic(zone)&&(full||slot.trafficAt!==last)){
    if(!snapshots.has(zone))snapshots.set(zone,traffic.snapshot(zone));
    out.traffic=snapshots.get(zone);slot.trafficAt=last;
   }
-  if(zone==='campus'&&(full||slot.hits!==hitVersion)){
-   out.hits=[...hits.values()];slot.hits=hitVersion;
+  // Impact IDs and versions are local to the current driving region.
+  const area=World.driveArea(slot.pose),events=hits.get(area);
+  const version=events?.version??0;
+  if(area&&(full||slot.hits!==version)){
+   out.hits=events?[...events.items.values()]:[];
+   slot.hits=version;
   }
   slot.lastZone=zone;
   return out;
  }
  function postHits(data,slot,time){
   if(!slot.pose.car||slot.ride||!Array.isArray(data.hits))return;
-  const t=(time-epoch)/1000;
+  const area=World.driveArea(slot.pose);
+  if(!area)return;
+  if(!hits.has(area))hits.set(area,{items:new Map(),version:0});
+  const events=hits.get(area),t=(time-epoch)/1000;
   for(const h of data.hits.slice(0,8)){
-   if(!h||!Number.isInteger(h.id)||h.id<0||h.id>=World.firstPole+1024||hits.has(h.id)||
+   if(!h||!Number.isInteger(h.id)||h.id<0||h.id>=World.firstPole+1024||events.items.has(h.id)||
       ![h.x,h.z,h.dx,h.dz].every(Number.isFinite))continue;
    const r=Math.hypot(h.dx,h.dz);
    const pole=h.id>=World.firstPole;
    if(pole?(slot.pose.zone!=='campus'||Math.abs(r-1)>.001):(r<1.98||r>3.01))continue;
    if(Math.hypot(h.x-slot.pose.x,h.z-slot.pose.z)>12)continue;
-   hitVersion++;hits.set(h.id,{id:h.id,x:h.x,z:h.z,dx:h.dx,dz:h.dz,at:t});
+   events.version++;events.items.set(h.id,{id:h.id,x:h.x,z:h.z,dx:h.dx,dz:h.dz,at:t});
   }
  }
  return http.createServer(async(req,res)=>{
@@ -202,11 +222,11 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
     slot.ride=null;
    }
    let denied=false;
-   const d=driver(data.ride);
-   if(!pose.car&&pose.zone==='campus'&&d&&d!==slot){
+   const d=driver(data.ride,pose.zone);
+   if(!pose.car&&d&&d!==slot&&World.driveArea(pose)===World.driveArea(d.pose)){
     if(slot.ride!==d.id){
      const taken=new Set();
-     for(const p of rooms.get('campus').values())if(p.ride===d.id)taken.add(p.seat);
+     for(const p of rooms.get(pose.zone).values())if(p.ride===d.id)taken.add(p.seat);
      const free=[1,2,3].find(i=>!taken.has(i));
      if(!slot.ride&&free&&Math.abs(d.pose.speed)<1.5&&Math.hypot(pose.x-d.pose.x,pose.z-d.pose.z)<5){
       slot.ride=d.id;slot.seat=free;
@@ -218,10 +238,12 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    }
    const old=slot.pose;
    if(!old||old.riding!==slot.ride||old.zone!==pose.zone||old.floor!==pose.floor||
-      old.car!==pose.car||old.x!==pose.x||old.z!==pose.z||old.y!==pose.y||
+      old.sitting!==pose.sitting||old.bike!==pose.bike||old.car!==pose.car||old.x!==pose.x||old.z!==pose.z||old.y!==pose.y||
       old.angle!==pose.angle||old.steer!==pose.steer||old.brake!==pose.brake||old.speed!==pose.speed)slot.revision++;
    pose.riding=slot.ride;slot.pose=pose;slot.time=time;
-   if(old?.car&&!pose.car)for(const other of rooms.get('campus').values())if(other.ride===slot.id)other.ride=null;
+   if(old?.car&&(!pose.car||old.zone!==pose.zone)){
+    for(const other of rooms.get(old.zone).values())if(other.ride===slot.id)other.ride=null;
+   }
    postHits(data,slot,time);
    let chatAck=null;
    if(data.chat&&Number.isSafeInteger(data.chat.seq)&&data.chat.seq>0){

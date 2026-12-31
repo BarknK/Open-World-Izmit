@@ -13,9 +13,9 @@ body.fit-screen,#view{position:fixed;inset:0;width:100%;height:100dvh}
 #loading{position:fixed;inset:0;display:grid;place-content:center;gap:18px;background:#102e39;z-index:100;color:#ffda8f}
 #retryLoad{width:auto}
 #fps{position:fixed;top:var(--top);left:50%;translate:-50%;padding:4px 7px;background:#102e39d9;color:#dcffca;border-radius:6px;font:600 12px monospace}
-body :is(header,nav,footer,#playerRoster,#map,#campusPreview,#ride,#drive,#speed,#volumeControl,#levels,#action,#stick,#run,#boost,#drivingGuide,#worldChat,#fps){opacity:var(--alpha);scale:var(--ui)}
+body :is(header,nav,footer,#playerRoster,#map,#ride,#drive,#speed,#volumeControl,#levels,#action,#stick,#run,#boost,#drivingGuide,#worldChat,#fps){opacity:var(--alpha);scale:var(--ui)}
 body :is(header,#playerRoster){transform-origin:top left}
-body>:is(nav,#campusPreview,#volumeControl,#drive,#ride){transform-origin:top right}
+body>:is(nav,#volumeControl,#drive,#ride){transform-origin:top right}
 body>:is(#map,#boost,#run){transform-origin:bottom right}
 body :is(#stick,#worldChat){transform-origin:bottom left}
 body>:is(footer,#speed,#action,#drivingGuide){transform-origin:left bottom}
@@ -43,7 +43,7 @@ body:not(.touch-ui) #soundLevel{display:none}
 #playerRoster{background:var(--chat-bg);text-shadow:0 1px 3px #05212a}
 #playerRoster,#playerNames,#worldChatLog{scrollbar-color:#c8e6e788 transparent;scrollbar-width:thin}
 body.typing.touch-ui #fps{visibility:hidden}
-body.touch-ui :is(#drive,#campusPreview,#ride,#run,#boost,nav){scale:max(.95,var(--ui))}
+body.touch-ui :is(#drive,#ride,#run,#boost,nav){scale:max(.95,var(--ui))}
 body.touch-ui:not(.typing) #worldChatLog{overflow:hidden}
 body.touch-ui #worldChatToggle{width:100%;justify-content:flex-end}
 body.touch-ui #worldChat:has(#worldChatLog:empty) #worldChatToggle{position:static;width:43px;height:35px;justify-content:center}
@@ -68,9 +68,8 @@ body:not(.touch-ui) #map{top:auto;bottom:calc(var(--base) + 14px);left:auto;righ
 body:not(.touch-ui) :is(#stick,#run,#boost,#touchCamera){display:none}
 body:not(.touch-ui) #playerRoster{top:calc(24px + 78px * var(--ui));max-height:min(20vh,140px)}
 body:not(.touch-ui) #volumeControl{top:calc(24px + 54px * var(--ui))}
-body:not(.touch-ui) #campusPreview{top:calc(24px + 98px * var(--ui))}
-body.kou:not(.touch-ui) #drive,body.riding:not(.touch-ui) #ride{top:calc(24px + 146px * var(--ui))}
-body.kou:not(.touch-ui):not(.riding) #ride{top:calc(24px + 194px * var(--ui))}
+body:is(.kou,.seka-drive):not(.touch-ui) #drive,body.riding:not(.touch-ui) #ride{top:calc(24px + 98px * var(--ui))}
+body:is(.kou,.seka-drive):not(.touch-ui):not(.riding) #ride{top:calc(24px + 194px * var(--ui))}
 body:not(.touch-ui) footer{left:57%;font-size:12px;gap:12px}
 @media(max-width:1240px){body:not(.touch-ui) footer,body.driving #drivingGuide{display:none}}
 @media(max-height:575px){body:not(.touch-ui) #playerRoster{max-height:13vh}}
@@ -85,7 +84,7 @@ body:not(.touch-ui) footer{left:57%;font-size:12px;gap:12px}
 .touch-ui nav{top:var(--top);right:var(--right);gap:12px;padding:4px}
 .touch-ui nav button{width:30px;height:30px;position:relative}
 .touch-ui nav svg{width:17px;height:17px}
-.touch-ui nav button::after,.touch-ui :is(#drive,#campusPreview,#ride,#touchCamera,#run,#boost)::after{content:"";position:absolute;inset:-6px}
+.touch-ui nav button::after,.touch-ui :is(#drive,#ride,#touchCamera,#run,#boost)::after{content:"";position:absolute;inset:-6px}
 .touch-ui:not(.typing) #leftHud{
  display:flex;position:fixed;z-index:3;left:var(--edge);top:calc(var(--top) + var(--pad));flex-direction:column;
  align-items:flex-start;gap:6px;scale:var(--ui);transform-origin:top left;pointer-events:none
@@ -106,9 +105,9 @@ body:not(.touch-ui) footer{left:57%;font-size:12px;gap:12px}
 .touch-ui #playerNames{font-size:11px}
 .touch-ui #fps{top:auto;bottom:var(--base)}
 .touch-ui.driving #fps{bottom:calc(var(--base) + 56px)}
-.touch-ui #campusPreview,.touch-ui.kou:not(.travelling) #drive,.touch-ui #ride,.touch-ui #levels{right:var(--right);width:auto;min-width:0;max-width:39vw;min-height:31px;height:auto;padding:6px 9px;font-size:11px;border-radius:10px}
-.touch-ui #campusPreview,.touch-ui #levels{top:calc(var(--top) + var(--pad));left:auto;transform:none}
-.touch-ui.kou:not(.travelling) #drive,.touch-ui.riding #ride{top:calc(var(--top) + var(--pad) * 2)}
+.touch-ui:is(.kou,.seka-drive):not(.travelling) #drive,.touch-ui #ride,.touch-ui #levels{right:var(--right);width:auto;min-width:0;max-width:39vw;min-height:31px;height:auto;padding:6px 9px;font-size:11px;border-radius:10px}
+.touch-ui #levels{top:calc(var(--top) + var(--pad));left:auto;transform:none}
+.touch-ui:is(.kou,.seka-drive):not(.travelling) #drive,.touch-ui.riding #ride{top:calc(var(--top) + var(--pad))}
 .touch-ui:not(.riding) #ride{top:calc(var(--top) + var(--pad) * 3)}
 #stickZone{display:none}
 .touch-ui:not(.typing,.travelling,.riding) #stickZone{
@@ -121,6 +120,25 @@ body:not(.touch-ui) footer{left:57%;font-size:12px;gap:12px}
  --thumb-x:calc(var(--right) + clamp(16px,6vw,80px));
  --thumb-y:calc(var(--base) + clamp(56px,23dvh,195px));
 }
+.touch-ui.driving #stickZone{display:none}
+.touch-ui.driving #stick{
+ display:grid;place-items:center;position:fixed;pointer-events:auto;touch-action:none;
+ left:calc(var(--edge) + 2vw)!important;top:auto!important;bottom:var(--thumb-y);
+ width:clamp(126px,37vw,234px);height:54px;transform-origin:bottom left;
+ border:1px solid #efffff78;border-radius:17px;background:#102c39ba;
+ box-shadow:0 3px 7px #001a2355,inset 0 1px 1px #fff2
+}
+.touch-ui.driving #stick::before{
+ content:"";position:absolute;inset:9px 10%;
+ background:linear-gradient(#ffcf72,#ffcf72) center/3px 100% no-repeat,
+ repeating-linear-gradient(90deg,#e2f3f6d9 0 2px,transparent 2px 25%) center/50% 67% repeat-x,
+ repeating-linear-gradient(90deg,#bed5d9 0 1px,transparent 1px 5%) left center/100% 32% no-repeat
+}
+.touch-ui.driving #stick i{
+ position:relative;width:22%;max-width:38px;height:82%;border:2px solid #ffe3a2;border-radius:11px;
+ background:linear-gradient(90deg,#efad40,#ffda85 45%,#efad40);box-shadow:0 2px 4px #031a27aa
+}
+.touch-ui.driving #stick i::before{content:"";position:absolute;inset:21% 43%;border-radius:3px;background:#624720}
 .touch-ui nav #touchCamera{display:flex}
 .touch-ui.travelling nav #touchCamera{display:none}
 .touch-ui :is(#run,#boost){
@@ -166,7 +184,7 @@ body:not(.touch-ui) footer{left:57%;font-size:12px;gap:12px}
 .touch-ui #worldChatForm{padding:3px;gap:3px}
 .touch-ui #worldChatForm input{padding:5px 7px}
 .touch-ui #worldChatForm button{height:36px;padding:0 8px;font-size:12px}
-.touch-ui.typing :is(#run,#boost,#stick,#action,#speed,#drive,#ride,#campusPreview,#playerRoster,nav,header){display:none!important}
+.touch-ui.typing :is(#run,#boost,#stick,#action,#speed,#drive,#ride,#playerRoster,nav,header){display:none!important}
 .touch-ui dialog{max-height:calc(100dvh - var(--top) - var(--base));overflow:auto}
 .touch-ui #places #atlas{width:auto;max-width:100%;max-height:42dvh;margin:auto}
 .touch-ui #places button{height:auto;min-height:40px}
@@ -191,26 +209,35 @@ body.watching-tv #screenProjection{z-index:1}
 #cinemaControls{position:fixed;z-index:6;display:flex;align-items:center;justify-content:center;gap:6px;left:50%;bottom:var(--base);translate:-50% 0}
 #cinemaControls button{width:max-content;height:38px;border-radius:12px;font:600 13px "Segoe UI",sans-serif;background:#102e39e8;color:white;padding:0 13px;gap:7px}
 #cinemaControls svg{width:19px}
-#cinemaControls #cinemaMenu{color:#ffdc91}
-#cinemaControls #cinemaAudio{background:#ffda8f;color:#17313a}
+#cinemaControls #cinemaMenu{color:#ffdc91;border:1px solid #ffda8f66;font-weight:700}
+#cinemaSound{display:grid;grid-template-columns:96px 1fr 44px;gap:10px;align-items:center;margin-top:8px}
+#cinemaVolume{min-width:0;width:100%;height:36px;accent-color:#ffda8f;touch-action:none}
+#cinemaLevel{text-align:right;font-variant-numeric:tabular-nums}
+#cinemaAudio{font-size:14px;padding:6px;background:#245862}
+#cinemaForm{border-top:1px solid #ffffff29;margin-top:14px;padding-top:14px}
+#cinemaStop{width:100%;margin-top:8px;color:#ffcac1;background:#873e394d;font-size:14px}
+#cinemaActions button{background:#215460;font-size:14px;padding:7px;text-align:center}
+#cinemaActions :is(#cinemaWatch,#cinemaExit){background:#ffda8f;color:#12313c;font-weight:700}
 body.kou:has(#cinemaControls:not([hidden])) footer{bottom:calc(var(--base) + 48px)}
-.cinemaKeys{white-space:nowrap;border-radius:12px;background:#102e39e8;padding:9px 12px;font-size:12px}
-.touch-ui .cinemaKeys,.touch-ui #cinemaMenu kbd{display:none}
+.cinemaKeys{margin:12px 0 0;line-height:2;color:#cee1e0;font-size:12px;text-align:center}
+.touch-ui .cinemaKeys{display:none}
 body.driving:not(.watching-tv) #cinemaControls{bottom:calc(var(--base) + 74px)}
 body.watching-tv>:not(#view,#screenProjection,#cinemaControls,#netMessage,dialog,script,audio){display:none!important}
 body.watching-tv #view{cursor:default}
-#cinemaDialog{width:min(412px,94vw)}
+#cinemaDialog{width:min(412px,94vw);overflow-y:auto}
 #nowShowing{background:#08212c80;padding:10px 12px;border-radius:9px;color:#ffda8f;overflow-wrap:anywhere}
 #cinemaForm label{display:flex;align-items:center;gap:6px;font-size:14px}
 #cinemaURL{margin:7px 0;width:100%;padding:11px;font:16px sans-serif;border-radius:9px;border:1px solid #ffffff40;background:#061f29;color:white;user-select:text}
 #cinemaLive{accent-color:#ffda8f}
 #cinemaStart{width:100%;background:#ffda8f;font-weight:700;color:#12313c;margin-top:10px}
+#cinemaTimeline:not([hidden]){display:grid;grid-template-columns:1fr 1.45fr 1fr;gap:6px;margin-top:10px}
+#cinemaTimeline button{padding:6px 3px;font-size:13px;justify-content:center;text-align:center}
 #cinemaActions{display:flex;gap:8px;margin-top:8px}
 #cinemaActions button{flex:1}
 #cinemaError{font-size:14px;color:#ffbfa9}
 .cinemaNote{font-size:13px;line-height:1.45;color:#cee1e0;margin-bottom:0}
 .touch-ui #cinemaControls{gap:4px;bottom:max(6px,env(safe-area-inset-bottom))}
-.touch-ui #cinemaControls button{height:34px;padding:0 9px;font-size:11px;gap:4px}
+.touch-ui #cinemaControls button{height:40px;padding:0 16px;font-size:14px;gap:6px}
 .touch-ui #cinemaControls svg{width:15px}
 .touch-ui:not(.watching-tv) #cinemaControls #cinemaMenu{background:var(--chat-bg)}
 .touch-ui:has(#cinemaControls:not([hidden])) #fps{display:none}

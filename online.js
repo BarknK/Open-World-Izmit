@@ -128,10 +128,10 @@ const Online=(()=>{
    transitSamples.push(snapshot);
    if(transitSamples.length>24)transitSamples.shift();
   }
-  if(campusActive&&data.hits)campusScene.userData.drive.receive(data.hits);
+  if(data.hits?.length)activeDrive()?.receive(data.hits);
  }
  function candidate(){
-  if(!active()||!campusActive||journey||ride||wanted||campusScene.userData.drive.driving)return;
+  if(Cinema.seated()||scene?.userData.explore?.riding||scene?.userData.explore?.indoor(pos)||!active()||journey||ride||wanted||!activeDrive()||activeDrive().driving||!World.driveArea(local()))return;
   return nearby().filter(p=>p.car&&Math.abs(p.y-pos.y)<2&&Math.abs(p.speed)<1.5&&Math.hypot(p.x-pos.x,p.z-pos.z)<4.7)
    .sort((a,b)=>Math.hypot(a.x-pos.x,a.z-pos.z)-Math.hypot(b.x-pos.x,b.z-pos.z))[0];
  }
@@ -143,25 +143,18 @@ const Online=(()=>{
  function dismount(){
   wanted=null;
   if(!ride)return;
-  const driver=peers.get(ride)?.current?.zone==='campus'?peers.get(ride).current:null;
+  const peer=peers.get(ride)?.current;
+  // A driver may have fast-travelled away. Leave at the last car position.
+  const driver=peer?.car?peer:null;
   ride=null;mySeat=0;passengerHeading=null;document.body.classList.remove('riding');resetMovementInput();
-  const drive=campusScene.userData.drive;
+  const drive=activeDrive();
   drive.resetCamera();
   const x=driver?.x??pos.x,z=driver?.z??pos.z,a=driver?.angle??yaw;
-  let exit;
-  for(const r of [2.25,3.25,4.5,6])for(let i=0;i<12&&!exit;i++){
-   const angle=a+Math.PI/2+i*Math.PI/6;
-   const u=x+Math.sin(angle)*r,v=z+Math.cos(angle)*r;
-   if(Umuttepe.allowed(u,v)&&!drive.pedestrianAt(u,v,angle)&&!drive.vehicleAt(u,v,angle))exit=[u,v];
-  }
-  const [u,v]=exit||Umuttepe.stop.go;
-  pos.set(u,Umuttepe.alt(u,v),v);
-  player.root.visible=true;player.shadow.visible=!firstPerson;
-  player.root.scale.setScalar(firstPerson?.00001:1);pitch=.16;
+  drive.leaveAt(drive.exitPoint(x,z,a,true)||drive.area.fallback);
  }
  function follow(dt){
   const p=peers.get(ride);
-  if(!p?.current?.car||!campusActive){dismount();return;}
+  if(!p?.current?.car||!activeDrive()){dismount();return;}
   if(!p.vehicle)return;
   const car=p.vehicle.root;
   pos.copy(car.position);
@@ -169,7 +162,7 @@ const Online=(()=>{
   if(passengerHeading===null)passengerHeading=heading;
   const delta=heading-passengerHeading;
   passengerHeading+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-12*dt));
-  campusScene.userData.drive.camera(p.renderSpeed,p.vehicle,mySeat,passengerHeading,dt);
+  activeDrive().camera(p.renderSpeed,p.vehicle,mySeat,passengerHeading,dt);
  }
  function rideUI(){
   const target=candidate();
@@ -180,10 +173,10 @@ const Online=(()=>{
   }
  }
  function local(){
-  const drive=campusActive&&campusScene.userData.drive;
+  const drive=activeDrive();
   const car=!!drive?.driving;
   const a=car?drive.heading:player.root.rotation.y;
-  return {zone:journey?'bus':campusActive?'campus':'city',floor:campusActive?-1:floorIndex,
+  return {zone:Regions.current(),floor:floorIndex,sitting:Cinema.seated()||undefined,bike:scene?.userData.explore?.riding||undefined,
    steer:car?drive.steer:0,brake:car&&drive.braking,speed:car?drive.speed:0,x:pos.x,y:pos.y,z:pos.z,angle:Math.atan2(Math.sin(a),Math.cos(a)),car};
  }
  function avatar(id,name){
@@ -211,6 +204,7 @@ const Online=(()=>{
  function removePeer(p){
   hide(p);
   if(p.vehicle)MotorCar.dispose(p.vehicle.root);
+  p.bike?.traverse(m=>{if(m.isInstancedMesh){m.dispose();if(m.geometry.type==='TorusGeometry')m.geometry.dispose();}});
   p.tag?.material.map.dispose();
   p.tag?.material.dispose();
   peers.delete(p.id);
@@ -221,7 +215,7 @@ const Online=(()=>{
    session.id=data.id;
    if(campusActive&&!campusScene.userData.drive.driving&&Math.hypot(pos.x-Umuttepe.spawn.x,pos.z-Umuttepe.spawn.z)<.15){
     pos.x+=offset();
-   }else if(!campusActive&&!journey&&Math.hypot(pos.x+.55,pos.z+39)<.15){
+   }else if(Regions.current()==='city'&&Math.hypot(pos.x+.55,pos.z+39)<.15){
     pos.z+=offset();
    }
   }
@@ -248,19 +242,25 @@ const Online=(()=>{
    }
    current.current=state;
   }
-  if(wanted&&data.ride===wanted&&campusActive&&!campusScene.userData.drive.driving){
+  // Rebuild collision candidates once per network delta, not per physics substep.
+  neighbours.length=0;
+  const drive=activeDrive(),area=World.driveArea(local());
+  if(area)for(const {current} of peers.values()){
+   if(current&&World.driveArea(current)===area)neighbours.push(current);
+  }
+  if(wanted&&data.ride===wanted&&area&&drive&&!drive.driving){
    mySeat=data.seat||1;
    if(ride!==wanted){
-    campusScene.userData.drive.resetCamera();
+    drive.resetCamera();
     ride=wanted;passengerHeading=null;
-    player.root.visible=false;player.shadow.visible=false;
+    drive.setSeated(true);
     document.body.classList.add('riding');
    }
   }else if(data.denied||ride&&!data.ride){
    dismount();message('Sürücü ayrıldı, araç hareket etti veya boş koltuk kalmadı.');
   }
   cabins.clear();
-  if(campusActive){
+  if(area){
    const assign=(id,index,who)=>{
     if(!cabins.has(id))cabins.set(id,[color(id)]);
     cabins.get(id)[index]=color(who);
@@ -268,7 +268,7 @@ const Online=(()=>{
    if(ride)assign(ride,mySeat,data.id);
    for(const s of nearby())if(s.riding&&s.seat)assign(s.riding,s.seat,s.id);
   }
-  if(campusActive&&campusScene.userData.drive.driving){
+  if(drive?.driving){
    const passengers=nearby().filter(p=>p.riding===data.id).length;
    const label='V · Araçtan in  ('+passengers+'/3 yolcu)';
    if($('drive').textContent!==label)$('drive').textContent=label;
@@ -311,10 +311,8 @@ const Online=(()=>{
   if(gate.open)gate.close();
   if(!gameStarted){gameStarted=true;startGame();}
  }
- function nearby(){
-  if(!active())return [];
-  return Array.from(peers.values(),p=>p.current).filter(s=>s?.zone==='campus');
- }
+ const neighbours=[],empty=[];
+ function nearby(){return active()?neighbours:empty;}
  // Seat indices come from the driver’s room, including our own omitted delta.
  const cabins=new Map();
  function occupants(id=session?.id){
@@ -324,10 +322,10 @@ const Online=(()=>{
   if(!session)return;
   if(performance.now()>=rideHintAt){rideUI();rideHintAt=performance.now()+90;}
   const me=local();
-  const sampleAt=clock()-carDelay;
+  const sampleAt=clock()-carDelay,drive=activeDrive();
   for(const p of peers.values()){
    const s=p.current;
-   if(!s||s.riding||s.zone!==me.zone||Math.abs(me.x-s.x)>(lowPower?112:166)||Math.abs(me.z-s.z)>(lowPower?112:166)||s.floor!==me.floor||me.zone==='bus'){
+   if(!s||s.riding||(s.car&&!drive)||s.zone!==me.zone||Math.abs(me.x-s.x)>(lowPower?112:166)||Math.abs(me.z-s.z)>(lowPower?112:166)||s.floor!==me.floor||me.zone==='bus'){
     p.root?.removeFromParent();continue;
    }
    if(!p.root){const saved=seed;Object.assign(p,avatar(p.id,p.name));seed=saved;}
@@ -339,14 +337,15 @@ const Online=(()=>{
    human.root.visible=human.shadow.visible=!s.car;
    if(vehicle)vehicle.root.visible=vehicle.shadow.visible=s.car;
    const obj=s.car?vehicle.root:human.root,q=obj.position;
+   if(p.bike)p.bike.visible=false;
    if(s.car){
     const motion=World.vehicleAtTime(p.vehicleSamples,sampleAt)||s;
     p.renderSpeed=snap?motion.speed:T.MathUtils.damp(p.renderSpeed,motion.speed,15,dt);
-    campusScene.userData.drive.place(vehicle,motion.x,motion.z,motion.angle);
+    drive.place(vehicle,motion.x,motion.z,motion.angle);
     for(const {joint} of vehicle.wheels)joint.rotation.x+=p.renderSpeed*dt/.345;
     vehicle.steer=T.MathUtils.damp(vehicle.steer||0,s.steer||0,12,dt);
     vehicle.controls(vehicle.steer,p.renderSpeed,s.brake);
-    vehicle.occupy(occupants(p.id),ride===p.id&&campusScene.userData.drive.inside?mySeat:-1);
+    vehicle.occupy(occupants(p.id),ride===p.id&&drive.inside?mySeat:-1);
    }else{
     const dist=Math.hypot(s.x-q.x,s.z-q.z);
     const k=snap||dist>8?1:1-Math.exp(-14*dt);
@@ -355,9 +354,15 @@ const Online=(()=>{
     q.y=campusActive?(deck!==undefined&&Math.abs(deck-s.y)<1.3?deck:Umuttepe.alt(q.x,q.z)):s.y;
     const a=s.angle-obj.rotation.y;
     obj.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*k;
-    pose(human,Math.min(6,dist*10),dt,t);
+    if(s.sitting)Cinema.seatPose(human);
+    else{
+     if(p.wasSitting)for(const {leg} of human.limbs)leg.rotation.z=0;
+     pose(human,Math.min(6,dist*10),dt,t);
+     if(s.bike)SekaExplore.pedal(p.bike??=SekaExplore.bicycle(p.root),human,t,dist*10);
+    }
+    p.wasSitting=s.sitting;
    }
-   tag.position.set(q.x,q.y+2.56,q.z);
+   tag.position.set(q.x,q.y+(s.sitting?1.93:2.56),q.z);
    tag.visible=ride!==p.id&&Math.hypot(me.x-q.x,me.z-q.z)<60;
   }
  }
@@ -408,7 +413,7 @@ const Online=(()=>{
  }
  let regionEpoch=0;
  function leaveRegion(){
-  dismount();cabins.clear();regionEpoch++;snapshot=null;queued.clear();transitSamples.length=0;
+  dismount();cabins.clear();neighbours.length=0;regionEpoch++;snapshot=null;queued.clear();transitSamples.length=0;
   if(session)session.ack=null;
   for(const p of peers.values())removePeer(p);
   clearBubbles();
@@ -416,7 +421,7 @@ const Online=(()=>{
  }
  function disconnect(){
   Cinema.reset();
-  dismount();cabins.clear();snapshot=null;clockOffset=null;queued.clear();transitSamples.length=0;rideButton.hidden=true;
+  dismount();cabins.clear();neighbours.length=0;snapshot=null;clockOffset=null;queued.clear();transitSamples.length=0;rideButton.hidden=true;
   clearChat();$('worldChat').hidden=true;$('playerRoster').hidden=true;rosterKey='';
   closeChat();$('rosterToggle').setAttribute('aria-expanded','false');
   if(session){clearTimeout(session.timer);release(session.token);session=null;}

@@ -1,4 +1,22 @@
 'use strict';
+// Use the same continuous centreline in the local terrain mask and
+// distant tiles. The westbound and eastbound OSM paths have different
+// vertex counts. Sample both at the same easting, stopping at the island.
+function boulevardDivider(roads){
+ const lane=id=>roads.find(r=>r[2]===id)[1].slice().sort((a,b)=>a[0]-b[0]);
+ const south=lane(48578103),north=lane(228871591);
+ function zAt(path,x){
+  let i=1;
+  while(i<path.length-1&&path[i][0]<x)i++;
+  const [u,v]=path[i-1],[a,b]=path[i];
+  return v+(b-v)*(x-u)/(a-u);
+ }
+ const start=219.7*World.scale,end=Math.min(south.at(-1)[0],north.at(-1)[0]);
+ const xs=[start,...south.concat(north).map(p=>p[0]).filter(x=>x>start&&x<end),end];
+ return xs.sort((a,b)=>a-b).map(x=>[x,(zAt(south,x)+zAt(north,x))/2]);
+}
+
+
 
 // Procedural materials and street furniture use the campus metre grid.
 function buildCampusGround({scene,roads,alt,allowed,part,obstacle,noise,roadClear,shopApproach}){
@@ -83,6 +101,7 @@ function campusSurfaces(T,scene,roads,buildings,areas,stops,canvas,noise){
   [Math.min(left,x),Math.min(top,z),Math.max(right,x),Math.max(bottom,z)],
   [Infinity,Infinity,-Infinity,-Infinity]);
  const near=(bounds,x,z)=>bounds[0]<x+72&&bounds[1]<z+72&&bounds[2]>x-72&&bounds[3]>z-72;
+ const divider=boulevardDivider(roads);
  const lines=roads.map(([k,r,,,w])=>({r,w,bounds:bounds(r),foot:['steps','footway','path','pedestrian','track'].includes(k)}));
  const lots=areas.filter(([kind])=>['parking','pitch','water'].includes(kind))
   .map(([kind,[r]])=>({kind,r,bounds:bounds(r)}));
@@ -141,6 +160,7 @@ function campusSurfaces(T,scene,roads,buildings,areas,stops,canvas,noise){
    path(r);c.strokeStyle='#fff';c.lineWidth=.13;c.stroke();
   }
   c.setLineDash([]);
+  path(divider);c.strokeStyle='#fff';c.lineWidth=.245;c.stroke();
   local.needsUpdate=true;
  }
  scene.userData.updateSurface=update;
@@ -164,7 +184,7 @@ function campusSurfaces(T,scene,roads,buildings,areas,stops,canvas,noise){
     vec3 street=texture2D(asphalt,groundXZ/4.).rgb;
     float stripe=min(m.r,min(m.g,m.b));
     m-=vec3(stripe);
-    vec3 surface=turf*max(0.,1.-dot(m,vec3(1.))-stripe)+tile*m.r+street*m.g+vec3(.58,.54,.45)*m.b+vec3(.94,.9,.74)*stripe;
+    vec3 surface=turf*max(0.,1.-dot(m,vec3(1.))-stripe)+tile*m.r+street*m.g+vec3(.58,.54,.45)*m.b+vec3(.97,.97,.96)*stripe;
     float preserve=max(min(m.g,m.b),smoothstep(.34,.49,max(abs(q.x),abs(q.y))));
     diffuseColor.rgb=mix(surface,diffuseColor.rgb,preserve);
    `);

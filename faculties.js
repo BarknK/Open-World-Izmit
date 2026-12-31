@@ -62,6 +62,11 @@ const Faculties=(()=>{
    const [x,z]=b.r[0][21];
    return [{door:b.door},{door:[20,x,z,-1,.005]}];
   }
+  if(b.id===298531522){
+   // Footway 1058541348 ends on the north portico facing Fen B.
+   const [x,z]=b.r[0][5];
+   return [{door:[4,x,z,-.00522,-.999986]}];
+  }
   if(b.id===298531523){
    // The old automatic door pointed into the narrow recess at the west wall.
    const [x,z]=b.r[0][11];
@@ -81,7 +86,7 @@ const Faculties=(()=>{
     const [,x,z,nx,nz]=entry.door;
     entry.go=[x+nx*4,z+nz*4];
    }
-   if(b.id===298531523||b.id===5846753){
+   if(b.id===298531523||b.id===298531522||b.id===5846753){
     b.door=b.entries[0].door;
     b.go=b.entries[0].go;
    }
@@ -195,7 +200,16 @@ const Faculties=(()=>{
    }
    if(kind==='law'){
     box(0,4.21,1.58,width,.96,.45,stone);
-    box(0,high+.03,1.06,width+1.05,.24,2.65,trim);
+    // Folded metal hood with raised seams above the double-height portico.
+    const tilt=.59,span=width+1.06;
+    const roof=(u,h,w,t,c)=>{
+     const [a,b]=point(u,1.28);
+     part(a,y+high+.34+h,b,w,t,3.68,c,angle,undefined,tilt);
+    };
+    roof(0,0,span,.18,0x93998e);
+    for(let i=-18;i<=18;i++)roof(i*span/36,.139,Math.abs(i)===18?.115:.032,.049,0xd2d4c9);
+    box(0,high-.81,2.78,span,.74,.19,stone);
+    for(const s of sides)box(s*(half+.42),high-.26,1.19,.22,1.95,2.7,stone);
    }
    sign(label,entablature,2.01,width-.4,kind==='politics'?'#b99a88':'#ded5c8');
    if(kind==='politics')sign('İŞLETME FAKÜLTESİ',2.99,1.69,6.85,'#634740','#fff4db',.68);

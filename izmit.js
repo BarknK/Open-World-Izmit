@@ -58,10 +58,76 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 const lastShadow = vec(Infinity,0,Infinity);
+// One sky draw for either region. A small tile of periodic value noise
+// produces the whole cloud bank without transparent sprites or shadow passes.
+const daylight=vec(48,51,35);
+function daylightSky(root){
+  const N=256,bytes=new Uint8Array(N*N*4);
+  let seed=763;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const field=new Float32Array(N*N);
+  for(let n=8;n<=128;n*=2){
+    const grid=Float32Array.from({length:n*n},rand),weight=4/n;
+    const ease=t=>t*t*(3-2*t);
+    for(let j=0;j<N;j++){
+      const y=j*n/N,v=Math.floor(y),b=ease(y-v),v1=(v+1)%n;
+      for(let i=0;i<N;i++){
+        const x=i*n/N,u=Math.floor(x),a=ease(x-u),u1=(u+1)%n;
+        field[j*N+i]+=weight*((grid[v*n+u]*(1-a)+grid[v*n+u1]*a)*(1-b)+
+         (grid[v1*n+u]*(1-a)+grid[v1*n+u1]*a)*b);
+      }
+    }
+  }
+  for(let i=0;i<field.length;i++){
+    bytes[4*i]=field[i]*255;
+    bytes[4*i+1]=field[(i+3*N+3)%field.length]*255;
+    bytes[4*i+3]=255;
+  }
+  const clouds=new T.DataTexture(bytes,N,N);
+  clouds.wrapS=clouds.wrapT=T.RepeatWrapping;
+  clouds.generateMipmaps=true;clouds.minFilter=T.LinearMipmapLinearFilter;
+  clouds.magFilter=T.LinearFilter;clouds.needsUpdate=true;
+  const mat=new T.ShaderMaterial({
+    uniforms:{clouds:{value:clouds},lightDir:{value:daylight.clone().normalize()},drift:{value:0}},
+    side:T.BackSide,depthWrite:false,
+    vertexShader:`
+      varying vec3 ray;
+      void main(){
+        ray=position;
+        vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
+        gl_Position=p.xyww;
+      }`,
+    fragmentShader:`
+      varying vec3 ray;
+      uniform sampler2D clouds;
+      uniform vec3 lightDir;
+      uniform float drift;
+      void main(){
+        vec3 d=normalize(ray);
+        float h=max(d.y,0.);
+        vec3 sky=mix(vec3(.87,.929,.947),vec3(.38,.736,.952),smoothstep(0.,.46,h));
+        sky=mix(sky,vec3(.15,.49,.842),smoothstep(.28,1.,h));
+        float r=length(d-lightDir);
+        sky+=vec3(.47,.31,.115)*exp(-r*5.)+vec3(.36,.25,.11)*exp(-r*24.);
+        sky=mix(sky,vec3(1.,.994,.864),1.-smoothstep(.037,.041,r));
+        vec2 uv=.157*d.xz/(h+.026)+vec2(drift,.315);
+        vec2 f=texture2D(clouds,uv).rg;
+        float n=.86*f.r+.14*texture2D(clouds,uv*3.27).r;
+        float a=smoothstep(.52,.63,n)*smoothstep(.03,.16,h);
+        vec3 bank=mix(vec3(.756,.835,.90),vec3(1.,.994,.953),smoothstep(-.075,.115,n-f.g+.061));
+        gl_FragColor=vec4(mix(sky,bank,a*.93),1.);
+      }`
+  });
+  mat.addEventListener('dispose',()=>clouds.dispose());
+  const sky=new T.Mesh(new T.BoxGeometry(2,2,2),mat);
+  sky.frustumCulled=false;sky.renderOrder=999;
+  sky.onBeforeRender=()=>mat.uniforms.drift.value=performance.now()*.000003;
+  root.add(sky);
+}
 function moveSun(x,z) {
   if (Math.hypot(lastShadow.x-x,lastShadow.z-z)<12) return;
   lastShadow.set(x,0,z);
-  sun.position.set(x+25,59,z+29);
+  sun.position.set(x,0,z).add(daylight);
   sun.target.position.set(x,0,z);
   renderer.shadowMap.needsUpdate = true;
 }
@@ -152,12 +218,14 @@ function lettering(parent,word,bg,fg,x,y,z,w,h) {
 // Instance static parts in street sections so distant blocks can be culled.
 function batch(root,dynamic=false,targetScene=scene) {
   root.updateMatrixWorld(true);
+  // Partition scaled maps in their source grid so expansion doesn't multiply draw calls.
+  const grid=root.userData.batchScale||1;
   const batches = new Map();
   const actorGroups=new Map();
   root.traverse(m=>{
     if(!m.isMesh || m.material!==matte) return;
     const x=m.matrixWorld.elements[12],z=m.matrixWorld.elements[14];
-    const key=dynamic?m.geometry.id:[m.geometry.id,Math.floor(z/36),Math.floor((x+36)/78)].join(':');
+    const key=dynamic?m.geometry.id:[m.geometry.id,Math.floor(z/(36*grid)),Math.floor((x/grid+36)/78)].join(':');
     if(!batches.has(key)) batches.set(key,[]);
     batches.get(key).push(m);
   });
@@ -222,7 +290,7 @@ function batch(root,dynamic=false,targetScene=scene) {
   if(!dynamic) {
     const signs=[];
     root.traverse(m=>{if(m.isMesh && m.material!==matte) signs.push(m)});
-    for(const sign of signs) scene.attach(sign);
+    for(const sign of signs) targetScene.attach(sign);
     scene.remove(root);
     root.clear();
   }
@@ -231,7 +299,9 @@ function batch(root,dynamic=false,targetScene=scene) {
     const visible=HUD.frustum();
     for(const actor of actorGroups.values()){
       const p=actor.owner.position;
-      actor.near=Math.abs(p.x-pos.x)<range&&Math.abs(p.z-pos.z)<range&&Math.abs(p.y-pos.y)<20;
+      // The source meshes are hidden after batching. Respect their owner's visibility
+      // when compacting instances (seated players, hidden vehicles, etc.).
+      actor.near=actor.owner.visible&&Math.abs(p.x-pos.x)<range&&Math.abs(p.z-pos.z)<range&&Math.abs(p.y-pos.y)<20;
       if(actor.near){
         const radius=actor.owner.userData.radius||5;
         actor.near=visible.intersectsSphere(HUD.bounds(p,radius));
@@ -769,12 +839,19 @@ function updateCityAction(){
   busAction(ready);
   if(!ready)updateAction();
 }
-function environmentTarget(){return !journey&&!bus33.boarded&&floorIndex<0?EnvironmentWP08.nearest(campusActive?'campus':'city',pos):null;}
+function environmentTarget(){return !journey&&!bus33.boarded&&floorIndex<0?EnvironmentWP08.nearest(Regions.current(),pos):null;}
 function environmentHint(){if(!$('action').hidden)return;const o=environmentTarget();if(o){$('action').hidden=false;$('action').textContent='R · '+o.name;}}
 function openEnvironment(o){HUD.pauseInput();$('environmentTitle').textContent=o.name;$('environmentBody').textContent=o.body;$('environmentClose').textContent=o.type==='bench'?'Kalk':'Kapat';$('environmentDialog').showModal();}
 function cityInteract(){
+  if(Regions.current()==='seka'&&!journey&&!Regions.busy()&&!HUD.blocked()&&!activeDrive()?.driving&&!Online.riding()&&scene.userData.explore.hint(pos)){
+    yaw=scene.userData.explore.use(pos);pitch=.1;player.root.rotation.y=pi+yaw;
+    resetMovementInput();return;
+  }
+  if(!campusActive&&scene?.userData.akcaray?.interact())return;
+  if(Regions.current()==='seka'||activeDrive()?.driving||Online.riding())return;
   if(bus33.boarded||document.querySelector('dialog[open]'))return;
-  if(campusActive){if(campusScene.userData.drive.driving||Online.riding())return;if(Umuttepe.bridge.ride(pos,Umuttepe.alt)){resetMovementInput();yaw=Umuttepe.bridge.angle+pi;pitch=.1;return;}if(TransitWP07.near(pos))beginTransit('campus');else {const o=environmentTarget();if(o)openEnvironment(o);}return;}
+  if(campusActive&&Cinema.toggleSeat())return;
+  if(campusActive){if(Umuttepe.bridge.ride(pos,Umuttepe.alt)){resetMovementInput();yaw=Umuttepe.bridge.angle+pi;pitch=.1;return;}if(TransitWP07.near(pos))beginTransit('campus');else {const o=environmentTarget();if(o)openEnvironment(o);}return;}
   if(!board33()){updateAction();if(!$('action').hidden)interact();else {const o=environmentTarget();if(o)openEnvironment(o);}}
 }
 
@@ -865,37 +942,103 @@ const joystick={x:0,y:0};
 let yaw=0, pitch=.218, zoom=4.55, firstPerson=false, running=false;
 let stickId=null,touchBoost=false;
 const cameraPointers=new Map();
+let mouseLook=null;
+const activeDrive=()=>(campusActive?campusScene:scene)?.userData.drive;
+function toggleDrive(){
+  if(journey||HUD.blocked()||Cinema.seated())return;
+  activeDrive()?.toggle();
+}
+function leaveVehicle(){
+  Cinema.stand();
+  scene?.userData.explore?.reset();
+  Online.dismount();
+  activeDrive()?.reset();
+}
+$('drive').onclick=toggleDrive;
 const controlGuide=document.querySelector('footer');
 function updateControlGuide(moving){
   controlGuide.classList.toggle('walking',moving);
 }
 const destinations=[
-  [-.55,-39,0],[42,-34,-2.61],[138,13,-2.03],[157,32,-1.57],
+  [-.55,-39,0],[55.1,-17,2.05],[138,13,-2.03],[157,32,-1.57],
   [-3.6,entrance.z,-pi/2],[13,-streetEnd+8.5,-pi/2]
 ];
+let mapRequest=0;
 function showPlaces(open){
   if(journey)return;
-  if(open){Online.closeChat();HUD.pauseInput();}
-  if(campusActive){
-   if(open)campusMap();else if($('campusPlan').open)$('campusPlan').close();
-   $('travel').setAttribute('aria-expanded',String(open));return;
+  mapRequest++;
+  if(open){
+    Online.closeChat();HUD.pauseInput();
+    if(campusActive)campusMap();
+    else showCoastalTab(Regions.current()==='seka');
+  }else{
+    for(const id of ['campusPlan','places'])if($(id).open)$(id).close();
   }
-  if(open){drawAtlas();openPanel('places');}
-  else if($('places').open)$('places').close();
   $('travel').setAttribute('aria-expanded',String(open));
 }
-function visit(index) {
-  if(journey||campusActive)return;
-  leaveSchool();
-  const [x,z,angle]=destinations[index];
+function showCoastalTab(park){
+  mapRequest++;
+  if($('campusPlan').open)$('campusPlan').close();
+  drawAtlas(park);
+  if(!$('places').open)openPanel('places');
+  $('travel').setAttribute('aria-controls','places');
+}
+async function showCampusTab(){
+  const button=$('atlasCampus'),request=++mapRequest;
+  if(Regions.busy()||journey)return;
+  button.disabled=true;button.textContent='Yükleniyor…';
+  try{
+    const plan=campusActive?Umuttepe:await Regions.previewCampus();
+    if(!plan||request!==mapRequest||!$('places').open){
+      if(!campusActive)Regions.discardPreview();
+      return;
+    }
+    const open=campusActive?campusMap:plan.init(
+      ()=>({x:plan.stop.go[0],z:plan.stop.go[1]}),
+      b=>travelTo('campus',()=>campusMove(b)),
+      HUD.pauseInput,true);
+    $('places').close();open();
+    $('travel').setAttribute('aria-controls','campusPlan');
+  }catch(err){
+    Regions.discardPreview();
+    $('regionHint').hidden=false;
+    $('regionHint').textContent='Umuttepe haritası yüklenemedi. Yeniden dene.';
+    console.error(err);
+  }finally{
+    button.disabled=false;button.textContent='Umuttepe';
+  }
+}
+function travelTo(zone,arrive){
+  if(journey||Regions.busy())return;
+  showPlaces(false);
+  leaveVehicle();
+  if(floorIndex>=0)selectFloor(-1);
+  resetMovementInput();
+  startMusic();
+  if(Regions.current()===zone)arrive();
+  else Regions.change(zone,arrive);
+}
+function visit(index){
+  travelTo(index>=6?'seka':'city',()=>placeDestination(index));
+}
+function placeDestination(index){
+  const [x,z,angle]=index>=6?Sekapark.toWorld(index-6):destinations[index];
   pos.set(x,elevation(x,z),z);
   yaw=angle;
   player.root.rotation.y=pi+yaw;
-  pitch=index===4?-.18:index===5?-.125:firstPerson?.025:.19;
-  updateAction();
-  showPlaces(false);
-  startMusic();
+  pitch=index>=6?(firstPerson?-.07:index===8?-.098:index===7?-.059:.09):index===4?-.18:index===5?-.125:firstPerson?.025:.19;
+  const view=index>=6&&Sekapark.stops[index-6][4];
+  if(view)pitch=firstPerson?view*1.8:view;
+  if(Regions.current()==='city')updateAction();
+  else $('action').hidden=true;
 }
+$('atlasSeka').onclick=$('kouSeka').onclick=()=>showCoastalTab(true);
+$('atlasCity').onclick=$('kouCity').onclick=()=>showCoastalTab(false);
+$('atlasCampus').onclick=showCampusTab;
+Sekapark.stops.forEach(([, ,name],i)=>{
+ const b=document.createElement('button');b.textContent=(i<3||i>=Sekapark.firstPlace?(i+7)+' · ':'')+name;
+ b.onclick=()=>visit(i+6);$('parkStops').append(b);
+});
 $('travel').onclick=()=>showPlaces(true);
 $('destinations').querySelectorAll('button').forEach((button,index)=>button.onclick=()=>visit(index));
 const song=$('song');
@@ -923,8 +1066,8 @@ $('music').onclick=()=>{
   else song.pause();
 };
 function toggleCamera(){
-  if(campusActive&&(campusScene.userData.drive.driving||Online.riding())){
-    campusScene.userData.drive.toggleCamera();return;
+  if(activeDrive()?.driving||Online.riding()){
+    activeDrive()?.toggleCamera();return;
   }
   if(journey)return;
   if(floorIndex>=0)return;
@@ -980,20 +1123,23 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(mapOpen){
-    if(!campusActive&&!e.repeat&&/^Digit[1-6]$/.test(e.code))visit(Number(e.code.at(-1))-1);
+    if($('places').open&&!e.repeat&&/^Digit[1-9]$/.test(e.code))visit(Number(e.code.at(-1))-1);
     return;
   }
   if(['Enter','NumpadEnter','KeyT'].includes(e.code)){
     e.preventDefault();if(!e.repeat)Online.openChat();return;
   }
-  if(bus33.boarded)return;
-  if(campusActive&&(/^Digit[1-6]$/.test(e.code)||e.code==='KeyL'))return;
+  if(bus33.boarded){
+    if(journey?.tram&&journey.arrived&&!e.repeat&&e.code==='KeyR')finishTransit();
+    return;
+  }
+  if(campusActive&&(/^Digit[1-9]$/.test(e.code)||e.code==='KeyL'))return;
   if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();
   keys.add(e.code);
   if(e.repeat)return;
-  if(campusActive&&e.code==='KeyG'){Online.mount();return;}
-  if(campusActive&&e.code==='KeyV'){campusScene.userData.drive.toggle();return;}
-  if(/^Digit[1-6]$/.test(e.code))visit(Number(e.code.at(-1))-1);
+  if(e.code==='KeyG'){Online.mount();return;}
+  if(e.code==='KeyV'){toggleDrive();return;}
+  if(/^Digit[1-9]$/.test(e.code))visit(Number(e.code.at(-1))-1);
   else if(e.code==='KeyL')openLift();
   else if(e.code==='KeyR')cityInteract();
   else if(e.code==='KeyC')toggleCamera();
@@ -1008,11 +1154,21 @@ view.onpointerdown=e=>{
   if(document.activeElement===musicVolume)musicVolume.blur();
   showPlaces(false);
   startMusic();
-  if(e.pointerType==='mouse'&&HUD.lock())return;
+  if(e.pointerType==='mouse'){
+    mouseLook={x:e.clientX,y:e.clientY};
+    HUD.lock();
+    return;
+  }
   view.setPointerCapture(e.pointerId);
   cameraPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
 };
 view.onpointermove=e=>{
+  if(e.pointerType==='mouse'){
+    if(!mouseLook||document.pointerLockElement===view||journey||HUD.blocked())return;
+    HUD.look(e.clientX-mouseLook.x,e.clientY-mouseLook.y);
+    mouseLook={x:e.clientX,y:e.clientY};
+    return;
+  }
   const pointer=cameraPointers.get(e.pointerId);
   if(!pointer)return;
   if(cameraPointers.size===2){
@@ -1021,13 +1177,13 @@ view.onpointermove=e=>{
     const after=Math.hypot(e.clientX-other.x,e.clientY-other.y);
     if(before>10&&after>10)zoom=clamp(zoom*before/after,2.1,7);
   }else{
-    if(e.pointerType==='mouse')HUD.look(e.clientX-pointer.x,e.clientY-pointer.y);
-    else {
     yaw-=(e.clientX-pointer.x)*.005;
     pitch=clamp(pitch+(e.clientY-pointer.y)*.004,firstPerson?-.98:campusActive?-.94:-.18,1.03);
-    }
   }
   pointer.x=e.clientX;pointer.y=e.clientY;
+};
+view.onpointerenter=e=>{
+  if(e.pointerType==='mouse'&&mouseLook)mouseLook={x:e.clientX,y:e.clientY};
 };
 view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>cameraPointers.delete(e.pointerId);
 view.onwheel=e=>{
@@ -1044,7 +1200,7 @@ function startStick(e){
   stickId=e.pointerId;
   stickCapture=e.currentTarget||stick;
   stickCapture.setPointerCapture(e.pointerId);
-  if(stickCapture===stickZone){
+  if(stickCapture===stickZone&&!activeDrive()?.driving){
     // The logical origin follows the finger, even beside a screen edge.
     stickOrigin={x:e.clientX,y:e.clientY};
     stick.style.left=e.clientX+'px';stick.style.top=e.clientY+'px';
@@ -1056,6 +1212,13 @@ function moveStick(e){
   if(stickId!==e.pointerId)return;
   const rect=stick.getBoundingClientRect();
   const x=e.clientX-(stickOrigin?.x??rect.left+rect.width/2);
+  if(activeDrive()?.driving){
+    const radius=Math.max(1,rect.width*.39);
+    joystick.x=Math.sign(x)*clamp((Math.abs(x)/radius-.035)/.965,0,1);
+    joystick.y=0;
+    stick.firstElementChild.style.transform='translateX('+joystick.x*(stick.offsetWidth||rect.width)*.39+'px)';
+    return;
+  }
   const y=e.clientY-(stickOrigin?.y??rect.top+rect.height/2);
   const radius=Math.max(1,rect.width*.34),length=Math.hypot(x,y);
   const amount=clamp((length-radius*.1)/(radius*.9),0,1);
@@ -1099,6 +1262,7 @@ function holdTouchButton(button,setPressed){
 const releaseRun=holdTouchButton($('run'),value=>running=value);
 const releaseBoost=holdTouchButton($('boost'),value=>touchBoost=value);
 function resetMovementInput(){
+  mouseLook=null;
   keys.clear();
   for(const id of cameraPointers.keys())if(view.hasPointerCapture(id))view.releasePointerCapture(id);
   cameraPointers.clear();
@@ -1109,7 +1273,11 @@ touchLayout?.addEventListener('change',()=>{resetMovementInput();resize();});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)resetMovementInput();
 });
-function walkable(x,z) {
+function walkable(x,z,radius=.27) {
+  if(Regions.current()==='seka'){
+    if(!Sekapark.land(x,z))return false;
+    return !(obstacleCells.get(cellAt(x,z))??[]).some(b=>Math.abs(x-b.x)<b.w+radius&&Math.abs(z-b.z)<b.d+radius);
+  }
   if(x< -9.48 || z< -704 || z>(x<38?18:57)) return false;
   if(z< -188 && x>(z< -669?49:15.9))return false;
   if(x>65 && x<118 && Math.abs(z-bridgeZ)>2.08) return false;
@@ -1126,6 +1294,10 @@ function insideTram(tram,x,z){
 }
 function allowed(x,z) {
   if(campusActive)return Umuttepe.allowed(x,z);
+  if(Regions.current()==='seka'){
+    const room=scene.userData.explore.indoor(pos);
+    return room?room.walk(x,z):walkable(x,z)&&!scene.userData.transport.carAt(x,z);
+  }
   if(floorIndex>=0)return classroomWalkable(x,z);
   return walkable(x,z) && !bus33Contains(x,z) && !trams.some(tram=>insideTram(tram,x,z)) &&
     !cars.some(({root})=>Math.abs(x-root.position.x)<1.17 && Math.abs(z-root.position.z)<2.31);
@@ -1135,15 +1307,21 @@ function control(dt,t) {
   yaw+=(down('KeyQ','KeyQ')-down('KeyE','KeyE'))*dt*1.92;
   const forward=down('KeyW','ArrowUp')-down('KeyS','ArrowDown')+joystick.y;
   const right=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+joystick.x;
-  const speed=running||down('ShiftLeft','ShiftRight')?5.9:2.78;
+  if(forward||right)Cinema.stand();
+  const explore=scene?.userData.explore;
+  const fast=running||down('ShiftLeft','ShiftRight');
+  const speed=explore?.riding?(fast?10:7.2):fast?5.9:2.78;
   const amount=speed*dt/Math.max(1,Math.hypot(forward,right));
   const dx=(right*Math.cos(yaw)-forward*Math.sin(yaw))*amount;
   const dz=(-right*Math.sin(yaw)-forward*Math.cos(yaw))*amount;
   const lastX=pos.x,lastZ=pos.z;
-  if(!campusActive||!Umuttepe.bridge.move(pos,dx,dz,dt,Umuttepe.alt,Umuttepe.allowed)){
+  const room=explore?.indoor(pos);
+  const crossed=room?false:campusActive?Umuttepe.bridge.move(pos,dx,dz,dt,Umuttepe.alt,Umuttepe.allowed):
+    scene?.userData.transport?.move(pos,dx,dz);
+  if(!crossed){
     if(allowed(pos.x+dx,pos.z))pos.x+=dx;
     if(allowed(pos.x,pos.z+dz))pos.z+=dz;
-    pos.y=campusActive?Umuttepe.alt(pos.x,pos.z):floorIndex>=0?floorIndex*storey:elevation(pos.x,pos.z);
+    pos.y=room?room.floor:campusActive?Umuttepe.alt(pos.x,pos.z):floorIndex>=0?floorIndex*storey:elevation(pos.x,pos.z);
   }
   const actual=Math.hypot(pos.x-lastX,pos.z-lastZ)/Math.max(.001,dt);
   if(dx||dz) {
@@ -1152,10 +1330,20 @@ function control(dt,t) {
 
   }
   updateControlGuide(actual>.05);
-  pose(player,actual,dt,t);
+  if(Cinema.seated())Cinema.seatPose(player);
+  else pose(player,actual,dt,t);
+  explore?.animate(player,dt,t,actual);
   const look=vec(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
   const target=pos.clone();
-  target.y+=firstPerson?1.67:1.31;
+  target.y+=(firstPerson?1.67:1.31)-(Cinema.seated()?.63:0);
+  if(campusActive&&!firstPerson&&World.nearCinema(pos)){
+    // Lift the chase camera above the rows when facing the projection.
+    const {x,z}=World.amphitheatre;
+    const r=Math.hypot(pos.x-x*World.scale,pos.z-z*World.scale);
+    const tv=campusScene.userData.cinema.surface.position;
+    const facing=Math.cos(yaw-Math.atan2(pos.x-tv.x,pos.z-tv.z));
+    target.y+=2.15*clamp((24-r)/4,0,1)*clamp((facing-.58)/.28,0,1);
+  }
   if(firstPerson){
     camera.position.copy(target);
     camera.lookAt(target.sub(look));
@@ -1165,13 +1353,13 @@ function control(dt,t) {
     let distance=zoom;
     for(let d=.25;d<zoom;d+=.17) {
       const x=pos.x+orbit.x*d, z=pos.z+orbit.z*d;
-      if(campusActive?(!Umuttepe.allowed(x,z,true)||Umuttepe.alt(x,z)+.22>target.y+orbit.y*d):x< -9.49||trams.some(tram=>insideTram(tram,x,z))||
+      if(room?!room.cameraClear(x,z,target.y+orbit.y*d):campusActive?(!Umuttepe.allowed(x,z,true)||Umuttepe.alt(x,z)+.22>target.y+orbit.y*d):x< -9.49||trams?.some(tram=>insideTram(tram,x,z))||
         obstacleCells.get(cellAt(x,z))?.some(b=>b.h>target.y+look.y*d && Math.abs(x-b.x)<b.w+.08 && Math.abs(z-b.z)<b.d+.08)){
         distance=Math.max(.27,d-.16);break;
       }
     }
     camera.position.copy(target).addScaledVector(orbit,distance);
-    camera.position.y=Math.max(.33+(campusActive?Umuttepe.alt(camera.position.x,camera.position.z):elevation(camera.position.x,camera.position.z)),camera.position.y);
+    camera.position.y=Math.max(.33+(room?room.floor:campusActive?Umuttepe.alt(camera.position.x,camera.position.z):elevation(camera.position.x,camera.position.z)),camera.position.y);
     camera.lookAt(aimHigh?camera.position.clone().sub(look):target);
     player.root.scale.setScalar(distance<1.05?.00001:1);
   }
@@ -1182,7 +1370,8 @@ function drawMap() {
   const now=performance.now();
   if(now-lastMapDraw<75)return;
   lastMapDraw=now;
-  const area=floorIndex>=0?'Analiz · '+(floorIndex+1)+'. Kat':pos.z< -666?'Milli İrade Meydanı':
+  const park=Regions.current()==='seka';
+  const area=park?(scene.userData.explore.indoor(pos)?.name||(SekaPlaces.inside(pos)?'SEKA Kütüphanesi':Sekapark.location(pos.x,pos.z))):floorIndex>=0?'Analiz · '+(floorIndex+1)+'. Kat':pos.z< -666?'Milli İrade Meydanı':
     Math.abs(pos.z+schoolS)<13?'Analiz Özel Öğretim':pos.z< -405?'Cengiz Topel Caddesi':
     pos.z< -270?'Cumhuriyet Caddesi':pos.x>151?'1 Mart Vapur İskelesi':pos.x>118?'Nazmi Oğuz Parkı':
     pos.x>65?'Sahil üst geçidi':pos.x>38?'Fevziye Durağı':pos.x>15?'İzmit Çarşı':'Yürüyüş Yolu';
@@ -1195,6 +1384,12 @@ function drawMap() {
   map.rotate(pi/2);
   map.scale(2.2,2.2);
   map.translate(-pos.x,-pos.z);
+  if(park)Sekapark.mini(map);
+  else drawCityMap();
+  map.restore();
+  drawMapPlayer();
+}
+function drawCityMap(){
   for(const s of shops) {
     map.fillStyle=s.cafe?'#d5a57e':'#bfbaa8';
     map.fillRect(s.x<0?s.x-22:s.x,s.z-s.w/2,s.x<0?22:10,s.w-.18);
@@ -1225,7 +1420,8 @@ function drawMap() {
   }
   map.fillStyle='#126c61';map.fillRect(bus33Stop.x-.65,bus33Stop.z-.65,1.3,1.3);
   if(bus33.phase!=='reset')map.fillRect(6.4,bus33.z-5.4,2.48,10.8);
-  map.restore();
+}
+function drawMapPlayer(){
   map.save();map.translate(160,160);map.rotate(pi/2-yaw);
   map.beginPath();map.moveTo(0,-25);map.lineTo(16,16);map.lineTo(0,10);map.lineTo(-16,16);map.closePath();
   map.strokeStyle='white';map.lineWidth=6;map.lineJoin='round';map.stroke();
@@ -1241,7 +1437,7 @@ function drawMap() {
   map.save();map.translate(160,160);Online.dots(map,pos.x,pos.z,2.2,pi/2);map.restore();
 }
 let last=performance.now(), time=0;
-let campusActive=false,campusScene=null,citySnapshot=null;
+let campusActive=false,campusScene=null;
 function createCampusScene(){
  const previousSeed=seed;seed=824789;
  const campus=Umuttepe.create(T);
@@ -1253,12 +1449,21 @@ function createCampusScene(){
  const drive=campus.userData.drive=new CampusDrive(campus,crowd,actors.filter(a=>a.model));
  const update=batch(crowd,true,campus);
  campus.remove(crowd);
+ function updateActor(actor,dt,t){
+  const p=(actor.model?.root||actor.root).position;
+  if(Online.active()&&p.distanceToSquared(pos)>Math.max(125,HUD.actorRange()+10)**2&&t<(actor.nextTick||0))return;
+  actor.nextTick=t+.25;
+  const sample=Online.active()&&actor.track?actor.track(t):null;
+  const location=sample||p;
+  if(Math.abs(pos.x-location.x)<Math.max(114,HUD.actorRange())&&Math.abs(pos.z-location.z)<Math.max(114,HUD.actorRange()))actor.update(dt,t,pos,sample);
+  else if(sample)p.set(sample.x,Umuttepe.alt(sample.x,sample.z)+.045,sample.z);
+ }
  let lastShadowFrame=-Infinity;
  campus.userData.updateCrowd=(dt,t)=>{
   const sun=campus.userData.sun;
   if(sun.target.position.distanceTo(pos)>12&&time-lastShadowFrame>(lowPower?.29:.17)){
    lastShadowFrame=time;
-   sun.position.set(pos.x+33,pos.y+62,pos.z+24);
+   sun.position.copy(pos).add(daylight);
    sun.target.position.copy(pos);
    renderer.shadowMap.needsUpdate=true;
   }
@@ -1266,16 +1471,7 @@ function createCampusScene(){
   drive.animate(dt);
   if(Math.abs(pos.x-Umuttepe.bridge.head[0])<165&&Math.abs(pos.z-Umuttepe.bridge.head[1])<165)
    for(const student of crossers)student.update(dt,t);
-  for(const actor of actors){
-   const p=(actor.model?.root||actor.root).position;
-   if(drive.recover(actor,dt))continue;
-   if(Online.active()&&p.distanceToSquared(pos)>Math.max(125,HUD.actorRange()+10)**2&&t<(actor.nextTick||0))continue;
-   actor.nextTick=t+.25;
-   const sample=Online.active()&&actor.track?actor.track(t):null;
-   const location=sample||p;
-   if(Math.abs(pos.x-location.x)<Math.max(114,HUD.actorRange())&&Math.abs(pos.z-location.z)<Math.max(114,HUD.actorRange()))actor.update(dt,t,pos,sample);
-   else if(sample)p.set(sample.x,Umuttepe.alt(sample.x,sample.z)+.045,sample.z);
-  }
+  drive.updateActors(actors,dt,t,updateActor);
   update();
  };
  seed=previousSeed;
@@ -1292,7 +1488,7 @@ function campusAvatar(active){
 }
 function campusMove(b){
  if(!campusActive||journey||!Umuttepe.allowed(...b.go))return;
- Online.dismount();campusScene.userData.drive.reset();
+ leaveVehicle();
  let [x,z]=b.go;
  if(b===Umuttepe.stop)x+=Online.offset();
  if(b.door&&!b.shop&&!b.store&&!b.nearEntrance)for(const extra of [18,14,10,8,6,4,2]){
@@ -1313,7 +1509,7 @@ function campusMove(b){
  yaw=b.door?Math.atan2(b.door[3],b.door[4]):b.k==='poi'?Math.atan2(x-b.c[0],z-b.c[1]):b===Umuttepe.stop?-2.21:-.52;
  pitch=b.door?(/Kapısı/.test(b.n)?-.035:-.17):firstPerson?-.055:.125;
  if(b.nearEntrance)pitch=b.id===298540231?-.14:.018;
- if(b.id==='amfi'){yaw=b.view;pitch=.035;}
+ if(b.id==='amfi'){yaw=b.view;pitch=firstPerson?-.178:-.086;}
  if(b.k==='bridge'){
   pos.y=Umuttepe.bridge.deck;yaw=Umuttepe.bridge.angle;pitch=.12;
  }
@@ -1334,28 +1530,27 @@ function campusMove(b){
  player.root.rotation.y=pi+yaw;
  resetMovementInput();$('action').hidden=true;Umuttepe.clear();
 }
-$('go33').onclick=()=>{
- if(campusActive||journey)return;
- leaveSchool();resetMovementInput();showPlaces(false);
+$('go33').onclick=()=>travelTo('city',()=>{
  pos.set(5.4,0,-46.3);yaw=-1.95;player.root.rotation.y=pi+yaw;
  pitch=firstPerson?.02:.18;
-};
+});
 function switchCampus(){
  if(journey||floorIndex>=0||bus33.boarded||document.querySelector('dialog[open]'))return;
- return Regions.change(campusActive?'city':'campus');
+ return Regions.change(campusActive?Regions.campusReturn():'campus');
 }
-$('campusPreview').onclick=switchCampus;
 let journey=null,cabin=null;
 function beginTransit(from){
- if(journey||document.querySelector('dialog[open]')||floorIndex>=0)return false;
+ if(from!==Regions.current()||journey||document.querySelector('dialog[open]')||floorIndex>=0)return false;
  if(from==='campus'?(!campusActive||!TransitWP07.near(pos)):(from!=='city'||campusActive||!canBoard33(bus33,pos.x,pos.z,floorIndex,walkable(pos.x,pos.z))))return false;
  $('route33').textContent=from==='city'?'33  •  UMUTTEPE':'33  •  İZMİT';
  return Regions.change('bus');
 }
 function finishTransit(){
+ if(journey?.tram)return Akcaray.exit(journey);
  return !!journey?.arrived&&Regions.change(journey.from==='city'?'campus':'city');
 }
 $('journeyExit').onclick=finishTransit;
+$('tramNext').onclick=()=>{if(journey?.tram)Akcaray.proceed(journey);};
 function render(now){
   if(!Online.canPlay()||Regions.busy()||document.hidden){last=now;requestAnimationFrame(render);return;}
   const elapsed=Math.max(0,(now-last)/1000);
@@ -1367,16 +1562,27 @@ function render(now){
   Online.update(dt,time);
   const worldTime=Online.clock();
   if(journey){
-    TransitWP07.step(journey,elapsed);const status=TransitWP07.info(journey);
-    $('journeyStatus').textContent=(journey.arrived?'Varış: ': 'Güzergâh: ')+(journey.arrived?status.destination:status.current);
-    $('journeyProgress').value=status.p;$('journeyExit').disabled=!journey.arrived;
+    TransitWP07.step(journey,elapsed);
+    if(journey.tram)Akcaray.display(journey);
+    else{
+      const status=TransitWP07.info(journey);
+      $('journeyStatus').textContent=(journey.arrived?'Varış: ': 'Güzergâh: ')+(journey.arrived?status.destination:status.current);
+      $('journeyProgress').value=status.p;$('journeyExit').disabled=!journey.arrived;
+    }
     cabin.draw(journey, camera.aspect);renderer.render(cabin.scene,cabin.camera);requestAnimationFrame(render);return;
   }
+  const drive=activeDrive();
+  if(Regions.current()==='seka'){
+    const transport=scene.userData.transport;
+    transport.update(worldTime);
+    drive.button.style.visibility=!drive.driving&&!Online.riding()&&(scene.userData.explore.indoor(pos)||scene.userData.explore.riding||transport.on(pos))?'hidden':'';
+  }
+  if(Online.riding())Online.follow(dt);
+  else if(!paused&&!bus33.boarded){
+    if(drive?.driving)drive.step(dt);else control(dt,time);
+  }
   if(campusActive){
-    const drive=campusScene.userData.drive;
-    if(Online.riding())Online.follow(dt);
-    else if(!paused){if(drive.driving)drive.step(dt);else control(dt,time);}
-    drive.button.style.visibility=!drive.driving&&!Online.riding()&&Umuttepe.bridge.on(pos)?'hidden':'';
+    drive.button.style.visibility=!drive.driving&&!Online.riding()&&(Cinema.seated()||Umuttepe.bridge.on(pos))?'hidden':'';
     campusScene.userData.updateCrowd(dt,worldTime);
     const action=$('action');
     action.hidden=!TransitWP07.near(pos)||drive.driving||Online.riding();
@@ -1384,7 +1590,11 @@ function render(now){
     if(action.hidden&&!drive.driving&&!Online.riding()){
       const lift=Umuttepe.bridge.elevator(pos);
       if(lift){action.hidden=false;action.textContent='R · '+lift;}
-      else environmentHint();
+      else if(Cinema.seated()||Cinema.seat()){
+        action.hidden=false;
+        const label=(HUD.mobile()?'':'R · ')+(Cinema.seated()?'Kalk':'Otur');
+        if(action.textContent!==label)action.textContent=label;
+      }else environmentHint();
     }
     Umuttepe.draw(map,pos,yaw);
     Cinema.beforeRender();
@@ -1392,11 +1602,18 @@ function render(now){
     HUD.render(campusScene);
     requestAnimationFrame(render);return;
   }
-  if(!paused&&!bus33.boarded)control(dt,time);
-  updateBus33(dt);
-  updateCityAction();environmentHint();
-  animateStreet(dt,worldTime);
-  updateClass(worldTime,dt);
+  if(Regions.current()==='seka'){
+    Sekapark.update(dt,worldTime);
+  }else{
+    updateBus33(dt);
+    animateStreet(dt,worldTime);
+    updateClass(worldTime,dt);
+  }
+  const hint=Regions.current()==='seka'&&!drive.driving&&!Online.riding()&&scene.userData.explore.hint(pos);
+  if(scene.userData.akcaray.update(dt,worldTime,hint)){requestAnimationFrame(render);return;}
+  if(Regions.current()==='city'&&!scene.userData.akcaray.atPlatform()){
+    updateCityAction();environmentHint();
+  }
   updateActors();
   moveSun(pos.x,pos.z);
   drawMap();
