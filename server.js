@@ -1,6 +1,7 @@
 'use strict';
 // One process, one shared world. No package installation is required.
 const World=require('./world');
+const Social=require('./social');
 const Traffic=require('./traffic-server');
 const {performance}=require('node:perf_hooks');
 const os=require('node:os');
@@ -19,7 +20,7 @@ function state(p){
     !Number.isInteger(p.floor)||p.floor< -1||p.floor>3||
     ![p.x,p.y,p.z,p.angle].every(Number.isFinite)||
     Math.max(Math.abs(p.x),Math.abs(p.z))>2400||Math.abs(p.y)>800||Math.abs(p.angle)>7)return null;
- return {zone:p.zone,...(p.zone==='campus'&&!p.car&&p.sitting===true&&World.nearCinema(p)?{sitting:true}:{}),...(p.zone==='seka'&&!p.car&&p.bike===true?{bike:true}:{}),car:!!World.driveArea(p)&&p.car,floor:p.floor,x:p.x,y:p.y,z:p.z,angle:p.angle,steer:p.car&&Number.isFinite(p.steer)?Math.max(-.7,Math.min(.7,p.steer)):0,brake:!!p.car&&!!p.brake,speed:p.car&&Number.isFinite(p.speed)?Math.max(-8,Math.min(34,p.speed)):0};
+ return {zone:p.zone,...(Number.isInteger(p.dance)&&p.dance>=1&&p.dance<=Social.dances.length?{dance:p.dance}:{}),...(p.zone==='campus'&&!p.car&&p.sitting===true&&World.nearCinema(p)?{sitting:true}:{}),...(p.zone==='seka'&&!p.car&&p.bike===true?{bike:true}:{}),car:!!World.driveArea(p)&&p.car,floor:p.floor,x:p.x,y:p.y,z:p.z,angle:p.angle,steer:p.car&&Number.isFinite(p.steer)?Math.max(-.7,Math.min(.7,p.steer)):0,brake:!!p.car&&!!p.brake,speed:p.car&&Number.isFinite(p.speed)?Math.max(-8,Math.min(34,p.speed)):0};
 }
 // No provider-specific player count is assumed. If known, leave ten percent free.
 function playerLimit(raw){
@@ -34,7 +35,9 @@ function cleanText(value,max){
   .slice(0,max).join('').trim();
 }
 function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
+ const server=http.createServer();
  const slots=new Map(),traffic=new Traffic(),hits=new Map(),limit=playerLimit(capacity);
+ const removeVoice=require('./voice-server')(server,slots);
  const chat=[],presence=[];
  let presenceSequence=0;
  function announce(slot,joined){
@@ -79,10 +82,12 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
  }
  let chatSequence=0,memberSequence=0,rosterVersion=0;
  const rooms=new Map(World.zones.map(zone=>[zone,new Map()]));
+ const socialSync=Social.service(rooms);
  const snapshots=new Map();
  function drop(token){
   const slot=slots.get(token);
   if(!slot)return;
+  removeVoice(slot);
   rooms.get(slot.pose.zone).delete(slot.id);
   slots.delete(token);rosterVersion++;
   announce(slot,false);
@@ -177,7 +182,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    events.version++;events.items.set(h.id,{id:h.id,x:h.x,z:h.z,dx:h.dx,dz:h.dz,at:t});
   }
  }
- return http.createServer(async(req,res)=>{
+ return server.on('request',async(req,res)=>{
   const url=req.url.split('?')[0];
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Cache-Control','no-cache');
@@ -240,7 +245,11 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
     slot.ride=null;
    }
    const old=slot.pose;
-   if(!old||old.riding!==slot.ride||old.zone!==pose.zone||old.floor!==pose.floor||
+   if(pose.dance){
+    if(slot.ride||!Social.onFoot(pose))delete pose.dance;
+    else pose.danceAt=old?.dance===pose.dance&&old.zone===pose.zone?old.danceAt:(time-epoch)/1000;
+   }
+   if(!old||old.dance!==pose.dance||old.riding!==slot.ride||old.zone!==pose.zone||old.floor!==pose.floor||
       old.sitting!==pose.sitting||old.bike!==pose.bike||old.car!==pose.car||old.x!==pose.x||old.z!==pose.z||old.y!==pose.y||
       old.angle!==pose.angle||old.steer!==pose.steer||old.brake!==pose.brake||old.speed!==pose.speed)slot.revision++;
    pose.riding=slot.ride;slot.pose=pose;slot.time=time;
@@ -262,7 +271,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    }
    const since=Number.isSafeInteger(data.chatSince)?data.chatSince:0;
    return reply(200,{token:data.delta&&data.token?undefined:token,id:slot.id,uid:slot.uid,limit,
-    ...viewFor(slot,data,time),...cinemaSync(slot,data,time),denied,ride:slot.ride,seat:slot.ride?slot.seat:0,clock:(time-epoch)/1000,chatAck,
+    ...socialSync(slot,data,(time-epoch)/1000),...viewFor(slot,data,time),...cinemaSync(slot,data,time),denied,ride:slot.ride,seat:slot.ride?slot.seat:0,clock:(time-epoch)/1000,chatAck,
     presence:presence.filter(entry=>entry.id>(Number.isSafeInteger(data.presenceSince)?data.presenceSince:0)),
     chat:since>=chatSequence?[]:chat.filter(entry=>entry.id>since)});
   }

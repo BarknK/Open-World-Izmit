@@ -949,7 +949,7 @@ function toggleDrive(){
   activeDrive()?.toggle();
 }
 function leaveVehicle(){
-  Cinema.stand();
+  Social.cancel();Cinema.stand();
   scene?.userData.explore?.reset();
   Online.dismount();
   activeDrive()?.reset();
@@ -1092,6 +1092,7 @@ window.addEventListener('keydown',e=>{
   const mapOpen=$('places').open||$('campusPlan').open;
   if(!mapOpen&&document.querySelector('dialog[open]'))return;
   if(!mapOpen){
+    if(Voice.key(e)){e.preventDefault();return;}
     const volumeStep=['Minus','NumpadSubtract'].includes(e.code)?-5:
       ['Equal','NumpadAdd'].includes(e.code)?5:0;
     if(volumeStep){
@@ -1137,6 +1138,8 @@ window.addEventListener('keydown',e=>{
   if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();
   keys.add(e.code);
   if(e.repeat)return;
+  if(e.code==='KeyX'){Social.toss();return;}
+  if(e.code==='KeyZ'){Social.menu();return;}
   if(e.code==='KeyG'){Online.mount();return;}
   if(e.code==='KeyV'){toggleDrive();return;}
   if(/^Digit[1-9]$/.test(e.code))visit(Number(e.code.at(-1))-1);
@@ -1306,7 +1309,7 @@ function control(dt,t) {
   yaw+=(down('KeyQ','KeyQ')-down('KeyE','KeyE'))*dt*1.92;
   const forward=down('KeyW','ArrowUp')-down('KeyS','ArrowDown')+joystick.y;
   const right=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+joystick.x;
-  if(forward||right)Cinema.stand();
+  if(forward||right){Cinema.stand();Social.cancel();}
   const explore=scene?.userData.explore;
   const fast=running||down('ShiftLeft','ShiftRight');
   const speed=explore?.riding?(fast?10:7.2):fast?5.9:2.78;
@@ -1558,6 +1561,7 @@ function render(now){
   const dt=Math.min(.065,elapsed);
   last=now; time+=dt;
   if(!campusActive&&Cinema.pinned())Cinema.draw();
+  Social.restore(player);
   const paused=HUD.blocked();
   Online.update(dt,time);
   const worldTime=Online.clock();
@@ -1581,6 +1585,7 @@ function render(now){
   else if(!paused&&!bus33.boarded){
     if(drive?.driving)drive.step(dt);else control(dt,time);
   }
+  Social.frame(worldTime);
   if(campusActive){
     drive.button.style.visibility=!drive.driving&&!Online.riding()&&(Cinema.seated()||Umuttepe.bridge.on(pos))?'hidden':'';
     campusScene.userData.updateCrowd(dt,worldTime);
@@ -1629,5 +1634,7 @@ $('environmentClose').onclick=()=>$('environmentDialog').close();
 $('environmentDialog').addEventListener('close',resetMovementInput);
 HUD.init();
 Cinema.init();
+Voice.init();
+Social.init();
 Online.init(()=>{last=performance.now();render(last);});
 

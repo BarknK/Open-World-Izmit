@@ -1068,6 +1068,23 @@ test('Two game clients share seats, impact playback and dismount through the rea
   return {run,poll};
  }
  const a=await connect('Ada'),b=await connect('Can');
+ // Both clients see the same emote, throw and impact. Aim along an open path at spawn.
+ await a.poll("Social.choose(2)");await b.poll();
+ b.run("assert.equal([...Online.targets()][0].dance,2);render(last+20)");
+ const [ax,ay,az,angle]=a.run(`(()=>{
+  const a=Array.from({length:16},(_,i)=>i*pi/8).find(a=>[.45,.8,1.1,1.4,1.7,2,2.3,2.6,2.9,3].every(r=>allowed(pos.x+Math.sin(a)*r,pos.z+Math.cos(a)*r)));
+  assert(Number.isFinite(a));yaw=a-pi;
+  return [pos.x+3*Math.sin(a),pos.y,pos.z+3*Math.cos(a),a];
+ })()`);
+ b.run('pos.set('+ax+','+ay+','+az+')');
+ await b.poll();await a.poll();await a.poll('Social.toss()');await b.poll();
+ b.run("assert.equal([...Online.targets()][0].dance,undefined)");
+ now+=260;
+ for(const client of [a,b])client.run("render(last+20);assert(scene.children.some(m=>m.isInstancedMesh&&m.count===6&&m.geometry.type==='IcosahedronGeometry'))");
+ now+=350;
+ await a.poll();await b.poll();
+ a.run("assert.match($('tomatoResult').textContent,/İsabet/)");
+ b.run("assert.match($('tomatoResult').textContent,/Domates/)");
  for(const campus of [false,true]){
   if(campus){
    await a.poll('switchCampus()');await b.poll('switchCampus()');
@@ -1260,6 +1277,31 @@ test('All three map tabs preview destinations and transfer only after selection'
   })()
  `,context);
  assert(!fs.readFileSync('izmit.html','utf8').includes('campusPreview'));
+});
+
+test('All five dances animate and clear on foot, and tomatoes work in every region',()=>{
+ vm.runInContext(`
+  for(const moveTo of [()=>{},()=>visit(6),()=>switchCampus()]){
+   moveTo();render(last+20);
+   const signatures=new Set();
+   for(let i=1;i<=5;i++){
+    Social.choose(i);render(last+60);render(last+60);
+    assert.equal(Social.dance(),i);
+    assert(player.socialPose);
+    signatures.add(player.limbs[1].arm.rotation.toArray().join());
+    keys.add('KeyW');render(last+20);keys.clear();
+    assert(!Social.dance()&&!player.socialPose);
+    assert.equal(player.head.rotation.x,0);assert.equal(player.limbs[0].arm.rotation.z,0);
+   }
+   assert.equal(signatures.size,5);
+   Social.toss();render(last+60);render(last+60);render(last+60);
+   const parent=campusActive?campusScene:scene;
+   const fruit=parent.children.find(m=>m.isInstancedMesh&&m.count===6&&m.geometry.type==='IcosahedronGeometry');
+   assert(fruit&&fruit.visible);
+   for(let i=0;i<35;i++)render(last+60);
+   assert(!fruit.visible);
+  }
+ `,client());
 });
 
 test('Amphitheatre seats, music and shared playback survive pauses, late entry and drift',async()=>{

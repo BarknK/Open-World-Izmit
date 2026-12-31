@@ -197,7 +197,7 @@ const Online=(()=>{
   const drive=activeDrive();
   const car=!!drive?.driving;
   const a=car?drive.heading:player.root.rotation.y;
-  return {zone:Regions.current(),floor:floorIndex,sitting:Cinema.seated()||undefined,bike:scene?.userData.explore?.riding||undefined,
+  return {zone:Regions.current(),floor:floorIndex,dance:Social.dance(),sitting:Cinema.seated()||undefined,bike:scene?.userData.explore?.riding||undefined,
    steer:car?drive.steer:0,brake:car&&drive.braking,speed:car?drive.speed:0,x:pos.x,y:pos.y,z:pos.z,angle:Math.atan2(Math.sin(a),Math.cos(a)),car};
  }
  function avatar(id,name){
@@ -321,6 +321,7 @@ const Online=(()=>{
   $('playerRoster').hidden=false;
  }
  function waitForConnection(text){
+  Voice.disconnect();
   Cinema.suspend();
   clockOffset=null;
   HUD.pauseInput();
@@ -341,11 +342,14 @@ const Online=(()=>{
  function occupants(id=session?.id){
   return cabins.get(id)||[id?color(id):0x147777];
  }
+ function* targets(){
+  if(active())for(const p of peers.values())if(p.current)yield p.current;
+ }
  function update(dt,t){
   if(!session)return;
   if(performance.now()>=rideHintAt){rideUI();rideHintAt=performance.now()+90;}
   const me=local();
-  const sampleAt=clock()-carDelay,drive=activeDrive();
+  const stamp=clock(),sampleAt=stamp-carDelay,drive=activeDrive();
   for(const p of peers.values()){
    const s=p.current;
    if(!s||s.riding||(s.car&&!drive)||s.zone!==me.zone||Math.abs(me.x-s.x)>(lowPower?112:166)||Math.abs(me.z-s.z)>(lowPower?112:166)||s.floor!==me.floor||me.zone==='bus'){
@@ -379,12 +383,14 @@ const Online=(()=>{
     q.y=campusActive?(deck!==undefined&&Math.abs(deck-s.y)<1.3?deck:Umuttepe.alt(q.x,q.z)):s.y;
     const a=s.angle-obj.rotation.y;
     obj.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*k;
+    Social.restore(human);
     if(s.sitting)Cinema.seatPose(human);
     else{
      if(p.wasSitting)for(const {leg} of human.limbs)leg.rotation.z=0;
      pose(human,Math.min(6,dist*10),dt,t);
      if(s.bike)SekaExplore.pedal(p.bike??=SekaExplore.bicycle(p.root),human,t,dist*10);
     }
+    Social.remote(human,s,stamp);
     p.wasSitting=s.sitting;
    }
    tag.position.set(q.x,q.y+(s.sitting?1.93:2.56),q.z);
@@ -438,14 +444,14 @@ const Online=(()=>{
  }
  let regionEpoch=0;
  function leaveRegion(){
-  dismount();cabins.clear();neighbours.length=0;regionEpoch++;snapshot=null;queued.clear();transitSamples.length=0;
+  Social.reset();dismount();cabins.clear();neighbours.length=0;regionEpoch++;snapshot=null;queued.clear();transitSamples.length=0;
   if(session)session.ack=null;
   for(const p of peers.values())removePeer(p);
   clearBubbles();
   rideButton.hidden=true;
  }
  function disconnect(){
-  Cinema.reset();
+  Voice.disconnect();Cinema.reset();Social.reset();
   dismount();cabins.clear();neighbours.length=0;snapshot=null;clockOffset=null;queued.clear();transitSamples.length=0;rideButton.hidden=true;
   clearChat();$('worldChat').hidden=true;$('playerRoster').hidden=true;rosterKey='';
   closeChat();$('rosterToggle').setAttribute('aria-expanded','false');
@@ -471,7 +477,7 @@ const Online=(()=>{
    if(chat)s.chatAfter=start+675;
    const pose=local(),same=s.ack&&s.lastPose&&Object.keys(pose).every(k=>pose[k]===s.lastPose[k]);
    const response=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({delta:true,ack:s.ack,token:s.token,name:s.token?undefined:playerName,pose:same?undefined:pose,ride:wanted||undefined,hits:hits.length?hits:undefined,chatSince,presenceSince,chat,...Cinema.request()}),signal:AbortSignal.timeout(5000)});
+    body:JSON.stringify({delta:true,ack:s.ack,token:s.token,name:s.token?undefined:playerName,pose:same?undefined:pose,ride:wanted||undefined,hits:hits.length?hits:undefined,chatSince,presenceSince,chat,tomato:Social.action(),...Cinema.request()}),signal:AbortSignal.timeout(5000)});
    if(session!==s){if(response.ok)release((await response.json()).token);return;}
    if(response.status===409){
     const status=await response.json();if(session!==s)return;
@@ -489,10 +495,11 @@ const Online=(()=>{
     const data=await response.json();
     if(session!==s){release(data.token);return;}
     s.token=data.token||s.token;s.errors=0;
+    Voice.bind(s.token);
     if(region!==regionEpoch){s.timer=setTimeout(()=>poll(s),0);return;}
     for(const hit of hits)queued.delete(hit.id);
     receive(data,(performance.now()-start)/1000);
-    sync(data);receiveChat(data);Cinema.receive(data);s.ack=data.seq;s.lastPose=pose;resumeGame();
+    sync(data);receiveChat(data);Cinema.receive(data);Social.receive(data);s.ack=data.seq;s.lastPose=pose;resumeGame();
    }
   }catch{
    if(session!==s)return;
@@ -539,6 +546,7 @@ const Online=(()=>{
    resumeGame();
   });
   function join(){
+   Voice.prepare();
    if(file||offline||!playerName||session)return;
    waitForConnection('Sunucuya bağlanılıyor…');
    session={token:null,errors:0};
@@ -562,5 +570,5 @@ const Online=(()=>{
   dialog.showModal();
   $('joinTitle').focus();
  }
- return {init,message,refresh,occupants,bubbles,renderPeers,leaveRegion,closeChat,canPlay:()=>typeof location==='undefined'||offline||active(),nearby,update,dots,offset,clock,traffic,transit,openChat,chatOpen,impact,active,mount,dismount,follow,riding:()=>!!ride};
+ return {init,message,refresh,targets,occupants,bubbles,renderPeers,leaveRegion,closeChat,canPlay:()=>typeof location==='undefined'||offline||active(),nearby,update,dots,offset,clock,traffic,transit,openChat,chatOpen,impact,active,mount,dismount,follow,riding:()=>!!ride};
 })();

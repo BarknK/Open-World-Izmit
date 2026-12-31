@@ -38,7 +38,61 @@ body.typing #worldChat{opacity:1}
 .bubbleStack span{display:block;padding:7px 12px;border-radius:15px;box-shadow:0 2px 8px #001a2333;background:#fffffff2;max-width:100%;overflow-wrap:anywhere;text-align:center}
 .bubbleStack:after{content:"";position:absolute;top:100%;border:7px solid transparent;border-top-color:#fffffff2}
 body:not(.touch-ui) #soundLevel{display:none}
+#socialBar{position:fixed;z-index:2;right:var(--right);bottom:calc(var(--base) + 184px * var(--ui));display:flex;gap:7px;scale:var(--ui);transform-origin:bottom right}
+#socialBar button{width:auto;height:40px;gap:5px;padding:0 10px;border-radius:14px;color:#ffda8f;background:#102e39df;border:1px solid #ffffff33;touch-action:manipulation}
+#socialBar svg{width:25px;height:25px}
+#socialBar kbd{margin:0;color:white;font-size:11px}
+#socialBar button:disabled{opacity:.5}
+#socialBar button[aria-pressed=true]{background:#176861;outline:1px solid #93efce}
+#tomatoResult{position:fixed;top:28%;left:50%;translate:-50% 0;padding:8px 14px;background:#152f39e8;color:#ffe6a6;font-weight:700;border-radius:16px;pointer-events:none;z-index:5;animation:tomatoPop .22s ease-out}
+@keyframes tomatoPop{from{transform:translateY(9px) scale(.85)}}
+#danceMenu{width:min(326px,92vw);overflow:auto}
+#danceChoices{display:grid;gap:7px}
+#danceChoices button{display:flex;align-items:center;justify-content:space-between;border:1px solid #ffffff14;padding:10px 14px;font-weight:600}
+#danceChoices button:is(:hover,:focus-visible){background:#235964}
+#danceChoices kbd{color:#ffda8f}
+#danceMenu p{margin:14px 0 0;font-size:13px;color:#c1dce2}
+.touch-ui #socialBar{right:var(--thumb-x);bottom:calc(var(--thumb-y) + 58px);scale:1}
+.touch-ui #socialBar button{width:44px;height:44px;border-radius:50%;padding:0;background:var(--chat-bg)}
+.touch-ui :is(#socialBar,#danceChoices) kbd,body:is(.typing,.travelling,.driving,.riding) #socialBar{display:none!important}
+@media(max-height:480px){
+ .touch-ui #socialBar{bottom:var(--thumb-y);right:calc(var(--thumb-x) + 56px)}
+ #danceChoices{grid-template-columns:1fr 1fr}
+}
 #leftHud{display:contents}
+body.watching-tv #leftHud>:not(#voiceBar){display:none!important}
+#voiceBar{display:flex;align-items:center;gap:2px;padding:2px;border:1px solid #ffffff21;border-radius:13px;background:var(--chat-bg);pointer-events:auto;z-index:4}
+body:not(.touch-ui) #voiceBar{position:fixed;left:24px;top:calc(24px + 78px * var(--ui));scale:var(--ui);transform-origin:top left}
+body:not(.touch-ui):has(#voiceBar:not([hidden])) #playerRoster{margin-top:calc(49px * var(--ui))}
+#voiceBar button{width:38px;height:36px;background:transparent;border-radius:10px;touch-action:manipulation}
+#voiceBar svg{width:19px;height:19px}
+#voiceBar button[aria-pressed=true]{color:#bcf5e9}
+#voiceBar button[aria-pressed=true] .voiceSlash{display:none}
+#voiceBar button[aria-pressed=false]{color:#ffccba}
+#voiceMic[aria-pressed=true]{background:#187264}
+#voiceBar .talking{background:#78e6b8;color:#0c403f}
+#voiceBar.voice-offline #voiceSettings{color:#ffcd73}
+.touch-ui.typing #voiceBar{display:none}
+.touch-ui #voiceBar button{height:32px;width:36px}
+.touch-ui #voiceBar svg{width:17px;height:17px}
+.touch-ui .voiceShortcuts{display:none}
+#voiceDialog{width:min(400px,94vw);overflow:auto}
+#voiceStatus{background:#09212d;padding:11px;border-radius:10px;font-size:14px;color:#ffdb90}
+#voiceKeys,#voiceSlider,#voiceSpeakers li{display:flex;align-items:center;gap:8px}
+#voiceKeys button{flex:1;justify-content:center;text-align:center;background:#205361;font-weight:600;font-size:14px}
+body:has(#voiceMic[aria-pressed=true]) #voiceMicText,body:has(#voiceHear[aria-pressed=true]) #voiceHearText{background:#196557;color:#c9ffde}
+#voiceSlider{margin:14px 0;font-size:14px}
+#voiceVolume{flex:1;min-width:0;accent-color:#ffda8f;height:36px;touch-action:none}
+#voiceLevel{width:45px;text-align:right;font-variant-numeric:tabular-nums}
+#voiceDialog h3{font-size:15px}
+#voiceEmpty,.voiceHint,.voiceShortcuts{color:#c1dce2;font-size:13px;line-height:1.5}
+#voiceSpeakers{padding:0;list-style:none}
+#voiceSpeakers li{min-height:42px}
+#voiceSpeakers li::before{content:"";width:8px;height:8px;border-radius:50%;background:#69929c;flex-shrink:0}
+#voiceSpeakers li.talking::before{background:#76edbf;box-shadow:0 0 8px #76edbf99}
+#voiceSpeakers span{overflow-wrap:anywhere}
+#voiceSpeakers button{margin-left:auto;font-size:13px;min-height:35px;white-space:nowrap}
+.voiceShortcuts{text-align:center;margin-bottom:0}
 #rosterToggle{display:none}
 #playerRoster{background:var(--chat-bg);text-shadow:0 1px 3px #05212a}
 #playerRoster,#playerNames,#worldChatLog{scrollbar-color:#c8e6e788 transparent;scrollbar-width:thin}
@@ -239,7 +293,7 @@ body.kou:has(#cinemaControls:not([hidden])) footer{bottom:calc(var(--base) + 48p
 .cinemaKeys{margin:12px 0 0;line-height:2;color:#cee1e0;font-size:12px;text-align:center}
 .touch-ui .cinemaKeys{display:none}
 body.driving:not(.watching-tv,.tv-pinned) #cinemaControls{bottom:calc(var(--base) + 74px)}
-body.watching-tv>:not(#view,#screenProjection,#cinemaControls,#netMessage,dialog,script,audio){display:none!important}
+body.watching-tv>:not(#leftHud,#view,#screenProjection,#cinemaControls,#netMessage,dialog,script,audio){display:none!important}
 body.watching-tv #view{cursor:default}
 #cinemaDialog{width:min(412px,94vw);overflow-y:auto}
 #nowShowing{background:#08212c80;padding:10px 12px;border-radius:9px;color:#ffda8f;overflow-wrap:anywhere}

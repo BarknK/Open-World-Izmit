@@ -4,6 +4,20 @@
 
 Çevrim içi oyun için sunucunun adresini açıp oyuncu adını gir. Sohbet, ortak sinema yayını ve başka oyuncuların araçlarına binme sunucu bağlantısı gerektirir.
 
+## Domates ve dans
+
+Yürüyerek gezerken **X** ile kameranın baktığı yöne domates at. Yaklaşık 18 metre içindeki oyunculara nişan yardımı var. İsabet anında küçük bir sıçrama efekti çıkar. Domatesler hasar vermez. **Z** ile dans menüsünü açıp 1–5 ile Horon, Zeybek, Robot, Disko veya Shuffle seç. Yürümeye başlayınca, **Z** tuşuna tekrar basınca ya da 10 saniye geçince dans biter. Mobilde Koş düğmesinin üstündeki domates ve dans simgelerini kullan.
+
+Bu özellikler üç haritada da aynı bölgedeki oyunculara gösterilir. Dağıtıma social.js dosyasını ve güncel server.js dosyasını dahil et.
+
+## Sesli sohbet
+
+Çarşı, Umuttepe ve Sekapark aynı ses kanalını kullanır. Mikrofon ilk girişte kapalıdır. K ile konuşmayı, N ile diğer oyuncuların sesini açıp kapatabilirsin. J ayarları açar. Telefon ve tablette oyuncu sayısının altındaki mikrofon, kulaklık ve ses dalgası simgelerini kullan. Ayarlardan bir kişiyi susturabilir veya sohbet sesini değiştirebilirsin. Bunlar müzik ve sinema sesinden bağımsızdır.
+
+Mikrofon için localhost veya HTTPS üzerinden bağlanıp tarayıcı izni ver. Sekme gizlendiğinde veya bağlantı koptuğunda mikrofon kapanır. Tekrar konuşmak için yeniden aç. Sunucu sesi kaydetmeden iletir. Kanal tüm çevrimiçi oyunculara açıktır.
+
+Ses verisi oyunla aynı sunucuda /api/voice WebSocket bağlantısını kullanır. Ayrı port veya paket kurulumu gerekmez. Sunucuya voice-server.js ve lisansı içinde bulunan ws-server.js dosyalarını, tarayıcıya voice.js ile voice-codec.js dosyalarını oyunla birlikte dağıt. Varsa ters vekil sunucuda WebSocket bağlantılarına izin ver.
+
 ## Sekapark
 
 İzmit’te **M → Sekapark** sekmesinden 23 noktaya gidilebilir. Telefonda harita simgesini kullan. **7** Monte Air, **8** SEKA Kâğıt Müzesi ve Bilim Merkezi, **9** Uçurtma Tepesi. Çarşı’ya dönmek için **M → İzmit Çarşı** üzerinden bir nokta seç veya **1–6** tuşlarını kullan. Sekapark’tan Umuttepe’ye hızlı geçersen dönüş düğmesi seni parka geri getirir. 33 numaralı otobüs İzmit Çarşı ile Umuttepe arasında çalışır.

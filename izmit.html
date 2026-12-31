@@ -225,6 +225,8 @@ body.driving footer{display:none}
  <label id="soundLevel">Müzik sesi<input type="range" id="mobileVolume" min="0" max="100"></label>
  <button id="settingsFull">Tam ekran (F)</button>
  <details><summary>Klavye kısayolları</summary>
+  <p>X · Baktığın yöne domates at<br>Z · Dans seç veya durdur</p>
+  <p>K · Mikrofon aç / kapat<br>N · Gelen sohbet sesini aç / kapat<br>J · Sesli sohbet ayarları</p>
   <p>B · Sinema menüsü<br>Esc · Sinema kamerasından çık<br>F · Tam ekran aç / kapat<br>P · Oyun müziğini aç / kapat<br>Y · Video sesini aç / kapat<br>− / + · Sesi azalt / artır</p>
  </details>
 </dialog>
@@ -242,6 +244,18 @@ body.driving footer{display:none}
  <h2 id="connectionTitle">Sunucu bağlantısı</h2>
  <p id="connectionStatus" role="status"></p>
 </dialog>
+<dialog id="voiceDialog" aria-labelledby="voiceTitle">
+ <small>TÜM BÖLGELER</small><h2 id="voiceTitle">Sesli sohbet</h2>
+ <button id="voiceClose" class="close" aria-label="Kapat">×</button>
+ <p id="voiceStatus" role="status"></p>
+ <div id="voiceKeys"><button id="voiceMicText">Mikrofon kapalı</button><button id="voiceHearText">Gelen ses açık</button></div>
+ <label id="voiceSlider">Sohbet sesi<input type="range" id="voiceVolume" min="0" max="100" value="80"><output for="voiceVolume" id="voiceLevel">%80</output></label>
+ <h3>Mikrofonu açık oyuncular</h3>
+ <p id="voiceEmpty">Şu an kimsenin mikrofonu açık değil.</p>
+ <ul id="voiceSpeakers"></ul>
+ <p class="voiceHint">Mikrofonu açtığında tüm oyuncular seni duyabilir. Birini susturduğunda sadece senin duyduğun ses değişir.</p>
+ <p class="voiceShortcuts"><kbd>K</kbd> Mikrofon · <kbd>N</kbd> Gelen ses · <kbd>J</kbd> Ayarlar</p>
+</dialog>
 <div id="leftHud">
 <aside id="playerRoster" aria-label="Oyuncular" hidden>
  <button id="rosterToggle" type="button" aria-expanded="false" aria-controls="playerNames" aria-label="Çevrim içi oyuncuları göster">
@@ -249,6 +263,11 @@ body.driving footer{display:none}
   <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
  </button>
  <ul id="playerNames"></ul>
+</aside>
+<aside id="voiceBar" hidden aria-label="Sesli sohbet">
+ <button id="voiceMic" aria-label="Mikrofon kapalı" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/><path class="voiceSlash" d="M3 3l18 18"/></svg></button>
+ <button id="voiceHear" aria-label="Gelen ses" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/><path class="voiceSlash" d="M3 3l18 18"/></svg></button>
+ <button id="voiceSettings" title="Sesli sohbet ayarları (J)" aria-label="Sesli sohbet ayarları" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M4 9v6m4-10v14m4-17v20m4-15v10m4-8v6"/></svg></button>
 </aside>
 <aside id="worldChat" aria-label="Global sohbet" hidden>
  <div id="worldChatLog" role="log" aria-label="Sohbet mesajları" tabindex="0"></div>
@@ -327,6 +346,17 @@ body.driving footer{display:none}
  <span><kbd>M</kbd> Harita</span>
 </footer>
 <div id="stick" aria-label="Hareket ve sürüş çubuğu"><i></i></div>
+<div id="socialBar" hidden>
+ <button id="tomatoButton" title="Domates at (X)" aria-label="Domates at"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8C7 3 1 13 4 21c3 9 20 11 24 0 3-9-4-17-12-13" fill="#ff5939" stroke="#ffb486" stroke-width="1.3"/><path d="M8 17q0-3 3-4" stroke="#ffe2b7" stroke-width="2.5"/><path d="M16 8l-6-3 3 4-5 2 7 1 2 4 1-5 6 1-5-4 2-5z" fill="#9ed667" stroke="none"/></svg><kbd>X</kbd></button>
+ <button id="danceButton" title="Danslar (Z)" aria-label="Danslar" aria-haspopup="dialog"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="16" cy="5" r="2.6" fill="currentColor" stroke="none"/><path d="M4 6l5 5 6-1 6-2 3-6M15 10l-3 7-4 8m4-8 8 2 2 6" stroke-width="2.8"/></svg><kbd>Z</kbd></button>
+</div>
+<div id="tomatoResult" hidden role="status"></div>
+<dialog id="danceMenu" aria-labelledby="danceTitle">
+ <small>İFADELER</small><h2 id="danceTitle">Bir dans seç</h2>
+ <button id="danceClose" class="close" aria-label="Kapat">×</button>
+ <div id="danceChoices"></div>
+ <p>Durmak için yürü veya dans düğmesine tekrar bas.</p>
+</dialog>
 <button type="button" class="glass" id="run">Koş</button>
 <button type="button" class="glass" id="boost" aria-label="Gaz ve hızlanma">Gaz</button>
 
@@ -367,6 +397,9 @@ body.driving footer{display:none}
 <script src="akcaray.js"></script>
 <script src="environment.js"></script>
 <script src="cinema.js"></script>
+<script src="voice-codec.js"></script>
+<script src="voice.js"></script>
+<script src="social.js"></script>
 <script src="online.js"></script>
 <script src="hud.js"></script>
 <script src="regions.js"></script>
