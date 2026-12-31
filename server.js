@@ -187,7 +187,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    slot.hits=version;
   }
   if(room.bursts?.length){
-   const since=(time-epoch)/1000-.85;
+   const since=(time-epoch)/1000-1.85;
    while(room.bursts.length&&room.bursts[0].at<since)room.bursts.shift();
    if(room.bursts.length&&room.bursts.at(-1).id>(slot.burst||0)){
     out.bursts=room.bursts.filter(b=>b.id>(slot.burst||0)&&b.uid!==slot.uid);
@@ -211,13 +211,16 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
   const axis=p.angle+(seat===2?Math.PI/2:seat===3?-Math.PI/2:0);
   if((x-p.x)*Math.sin(axis)+(z-p.z)*Math.cos(axis)<-6)return;
   slot.nextShot=time+(seat?105:1100);
-  const at=(time-epoch)/1000;
+  const now=(time-epoch)/1000;
+  const at=Number.isFinite(shot.at)?Math.max(now-.25,Math.min(now,shot.at)):now;
+  const kind=['wall','ground','water','miss','npc'].includes(shot.kind)?shot.kind:'ground';
+  const port=shot.port===-1?-1:1;
   const id=++shotNumber;
-  const event={id,uid:slot.uid,at,seat,x,y,z,sx:p.x,sy:p.y,sz:p.z,angle:p.angle};
+  const event={id,uid:slot.uid,at,seat,x,y,z,kind,port,sx:p.x,sy:p.y,sz:p.z,angle:p.angle,tilt:p.tilt,bank:p.bank};
   room.bursts??=[];
   room.bursts.push(event);
   if(room.bursts.length>56)room.bursts.shift();
-  if(!Array.isArray(shot.hits))return;
+  if(kind==='miss'||!Array.isArray(shot.hits))return;
   if(!hits.has(p.zone))hits.set(p.zone,{items:new Map(),version:0});
   const events=hits.get(p.zone);
   for(const h of shot.hits.slice(0,seat?1:8)){
@@ -225,7 +228,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
       h.id>=World.firstPole&&h.id<World.firstExtra||events.items.has(h.id)||
       ![h.x,h.z,h.dx,h.dz].every(Number.isFinite))continue;
    if(Math.hypot(x-h.x,z-h.z)>(seat?1.2:5.1)||Math.hypot(h.dx,h.dz)>3.01)continue;
-   events.items.set(h.id,{id:h.id,x:h.x,z:h.z,dx:h.dx,dz:h.dz,at});
+   events.items.set(h.id,{id:h.id,x:h.x,z:h.z,dx:h.dx,dz:h.dz,at:at+World.airTime(seat,range)});
    events.version++;
   }
  }

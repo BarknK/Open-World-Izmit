@@ -25,6 +25,12 @@ class PedestrianImpacts {
   if(!actor.fall)return false;
   const m=actor.model,f=actor.fall;
   const shared=f.at!=null&&Online.active();
+  if(shared&&t<f.at)return false;
+  if(!shared&&f.wait>0){
+   const used=Math.min(dt,f.wait);
+   f.wait-=used;dt-=used;
+   if(f.wait>0)return false;
+  }
   f.elapsed=shared?Math.max(0,t-f.at):f.elapsed+dt;
   const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v);};
   const flight=clamp(f.elapsed/.62,0,1),arc=4*flight*(1-flight);

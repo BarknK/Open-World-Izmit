@@ -135,6 +135,10 @@ const World=(()=>{
  function nearCinema({x,z}){
   return Math.hypot(x-amphitheatre.x*scale,z-amphitheatre.z*scale)<=46;
  }
- return {zones,hasTraffic,driveArea,amphitheatre,nearCinema,firstPole:400,firstExtra:2048,poleLifetime:20,rings,scale,wrap,tram,transitAt,vehicleAtTime,stepBus,path,box,carBox,gap,touchesCircle,blockedByCar};
+ // The shared flight clock also determines the start of a pedestrian reaction.
+ function airTime(seat,distance){
+  return seat===0?Math.min(1.42,.088+distance/175):Math.min(.32,.047+distance/960);
+ }
+ return {airTime,zones,hasTraffic,driveArea,amphitheatre,nearCinema,firstPole:400,firstExtra:2048,poleLifetime:20,rings,scale,wrap,tram,transitAt,vehicleAtTime,stepBus,path,box,carBox,gap,touchesCircle,blockedByCar};
 })();
 if(typeof module!=='undefined')module.exports=World;

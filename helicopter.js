@@ -247,11 +247,16 @@ const Flight=(()=>{
   }
   // Keep the low chase camera below the avenue canopy during takeoff.
   const rise=clamp(h/8,0,1);
-  const target=vec(p.x,p.y+(seat===0?3.25+.8*rise:1.35),p.z);
+  const target=vec(p.x,p.y+(seat===0?3.25+1.85*rise:1.35),p.z);
+  if(!inside&&seat===0){
+   const shoulder=(camera.aspect<.9?.82:2.27)*rise;
+   target.x+=shoulder*Math.cos(yaw);target.z-=shoulder*Math.sin(yaw);
+  }
   const dir=vec(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
   if(gun&&!inside){
-   const x=gun*1.86,z=-.49;
-   camera.position.set(p.x+x*Math.cos(p.angle)+z*Math.sin(p.angle),p.y+1.9,p.z-x*Math.sin(p.angle)+z*Math.cos(p.angle));
+   camera.position.copy(AirTools.pivot(p,seat));
+   camera.position.y+=.34;
+   camera.position.addScaledVector(dir,-.12);
    camera.lookAt(target.copy(camera.position).sub(dir));
   }else if(inside){
    camera.position.set(...Rotorcraft.eye(seat)).applyEuler(new T.Euler(p.tilt,0,p.bank)).applyAxisAngle(up,p.angle);
@@ -291,12 +296,12 @@ const Flight=(()=>{
  }
  function update(dt,t){
   root().userData.extendGround(pos.x,pos.z);
-  AirTools.frame(own,HUD.blocked()||recovering||!$('airMenu').hidden||!$('airSeats').hidden,t);
+  AirTools.frame(own,HUD.blocked()||recovering||!$('airMenu').hidden||!$('airSeats').hidden,t,inside);
   plumes.length=0;
   let volume=0,rpm=0;
   function draw(p,model,seats,eye,distance){
    const floor=Airfield.top(p.x,p.z);
-   model.draw(p,seats,eye,dt,t,floor,distance);
+   model.draw(p,seats,eye,dt,t,floor,distance,p===own?seat:-1);
    if(p.rpm>.48&&p.y-floor<7)plumes.push(p);
    const gain=clamp(1-distance/110,0,1)**2;
    if(gain>volume){volume=gain;rpm=p.rpm;}
@@ -375,7 +380,7 @@ const Flight=(()=>{
    releases.push(holdTouchButton($(button),v=>v?keys.add(key):keys.delete(key)));
   }
   window.addEventListener('pointerdown',Rotorcraft.unlock,{once:true});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)Rotorcraft.audio(0,0,false);});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){Rotorcraft.audio(0,0,false);ShotSound.stop();}});
   setup();
  }
  return {init,setup,beforeRegion,active,update,step,sync,pose,request:()=>wanted,

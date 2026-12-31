@@ -97,7 +97,7 @@ const Rotorcraft=(()=>{
   dust.frustumCulled=false;parent.add(dust);
   const particle=new T.Object3D();
   let phase=0;
-  function draw(p,colors,eye,dt,t,base,distance){
+  function draw(p,colors,eye,dt,t,base,distance,localSeat){
    root.visible=distance<Math.min(camera.far,lowPower?190:390);
    shadow.visible=dust.visible=false;
    if(!root.visible)return;
@@ -108,7 +108,16 @@ const Rotorcraft=(()=>{
    detail.visible=distance<(lowPower?52:96);
    if(!detail.visible)return;
    MotorCar.occupySeats(mounts,colors,eye);
-   for(const gun of guns)if(colors[gun.seat]!=null)gun.mount.rotation.z=t*9;
+   for(const gun of guns){
+    const mount=gun.mount;
+    if(localSeat===gun.seat){
+     const aim=camera.getWorldDirection(new T.Vector3())
+      .applyAxisAngle(new T.Vector3(0,1,0),-p.angle)
+      .applyQuaternion(body.quaternion.clone().invert());
+     mount.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),aim);
+    }else mount.rotation.set(0,gun.seat===2?pi/2:-pi/2,0);
+    if(colors[gun.seat]!=null)mount.rotateZ(t*9);
+   }
    const h=Math.max(0,p.y-base);
    gear.position.y=clamp((h-2)/5,0,1)*.49;
    beacon.visible=t%1<.18;
@@ -166,13 +175,5 @@ const Rotorcraft=(()=>{
   engine.filter.frequency.setTargetAtTime(inside?188:475,t,.08);
   engine.out.gain.setTargetAtTime(.115*volume*rpm,t,.08);
  }
- function burst(rocket,level){
-  if(!context||context.state!=='running')return;
-  const t=context.currentTime,d=rocket?.33:.078,o=context.createOscillator(),g=context.createGain();
-  o.type='triangle';o.frequency.setValueAtTime(rocket?320:510,t);
-  o.frequency.exponentialRampToValueAtTime(rocket?48:128,t+d);
-  g.gain.setValueAtTime(.105*level,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
-  o.connect(g).connect(context.destination);o.start();o.stop(t+d);
- }
- return {create,eye,unlock,audio,burst};
+ return {create,eye,unlock,audio,soundContext:()=>context};
 })();

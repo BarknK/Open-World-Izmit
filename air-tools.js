@@ -4,7 +4,7 @@
 const AirTools=(()=>{
  const roles=['Pilot','Ön yolcu','Sol minigun','Sağ minigun'];
  let change,seq=0,version,invite=0,held=false,tap=false,shot,next=0,seat=-1,owner;
- const trails=[];
+ let port=1;
  const root=()=>campusActive?campusScene:scene;
  const tell=text=>{if(typeof location!=='undefined')Online.message(text);};
  const side=i=>i===2?1:i===3?-1:0;
@@ -16,8 +16,7 @@ const AirTools=(()=>{
  }
  function dispose(){
   reset();
-  for(const v of trails){v.line.removeFromParent();v.puff.removeFromParent();}
-  trails.length=0;
+  AirFX.dispose();
  }
  function station(index,uid){
   owner=uid;
@@ -76,7 +75,15 @@ const AirTools=(()=>{
  function trace(origin,direction,limit,step=.62){
   for(let d=.12;d<limit;d+=step){
    const x=origin.x+d*direction.x,z=origin.z+d*direction.z;
-   if(origin.y+d*direction.y<=Airfield.top(x,z)+.05)return d;
+   if(origin.y+d*direction.y<=Airfield.top(x,z)+.05){
+    let lo=Math.max(0,d-step),hi=d;
+    for(let i=0;i<5;i++){
+     const m=(lo+hi)/2;
+     if(origin.y+m*direction.y<=Airfield.top(origin.x+m*direction.x,origin.z+m*direction.z)+.05)hi=m;
+     else lo=m;
+    }
+    return lo;
+   }
   }
   return limit;
  }
@@ -88,18 +95,31 @@ const AirTools=(()=>{
    return {id:actor.netId,x:p.x,z:p.z,dx,dz};
   }
  }
- function muzzle(p,i){
-  const a=p.angle,s=side(i),x=s?s*1.72:1.34,z=s?-.49:1.56;
-  return vec(p.x+x*Math.cos(a)+z*Math.sin(a),p.y+(s?1.31:.78),p.z-x*Math.sin(a)+z*Math.cos(a));
+ function pivot(p,i,port=1){
+  const s=side(i);
+  return vec(s?s*1.07:port*1.42,s?1.32:.78,s?-.49:1.62)
+   .applyEuler(new T.Euler(p.tilt||0,0,p.bank||0))
+   .applyAxisAngle(vec(0,1,0),p.angle).add(vec(p.x,p.y,p.z));
+ }
+ function effect(e){
+  if(!root()||journey)return;
+  const start=pivot({x:e.sx,y:e.sy,z:e.sz,angle:e.angle,tilt:e.tilt,bank:e.bank},e.seat,e.port||1);
+  if(e.seat){
+   const along=vec(e.x,e.y,e.z).sub(start);
+   const length=along.length();
+   start.addScaledVector(along.normalize(),Math.min(.96,.86*length));
+  }
+  AirFX.spawn(root(),e,start);
  }
  function shoot(p,t){
-  const world=StreetLife.impacts(),start=muzzle(p,seat);
+  const world=StreetLife.impacts(),start=pivot(p,seat,port);
   const dir=camera.getWorldDirection(new T.Vector3()),eye=camera.position;
   const rocket=seat===0,axis=p.angle+side(seat)*pi/2;
   if(dir.x*Math.sin(axis)+dir.z*Math.cos(axis)<-.015)return;
   const near=Math.max(0,start.clone().sub(eye).dot(dir)-.4);
   const sight=eye.clone().addScaledVector(dir,near);
-  let distance=near+trace(sight,dir,Math.min(camera.far-2,292)-near);
+  const limit=Math.min(camera.far-2,292);
+  let distance=near+trace(sight,dir,limit-near);
   const candidates=[];
   let first;
   for(const list of [world.people,world.extra])for(const a of list){
@@ -117,9 +137,13 @@ const AirTools=(()=>{
   const flight=end.clone().sub(start),range=flight.length();
   flight.normalize();
   const obstacle=trace(start,flight,range);
-  if(obstacle<range-.65){end.copy(start).addScaledVector(flight,obstacle);first=null;}
+  const blocked=obstacle<range-.15;
+  if(blocked){end.copy(start).addScaledVector(flight,obstacle);first=null;}
+  const miss=!first&&!blocked&&distance>=limit-.001;
+  const kind=miss?'miss':first?'npc':end.y-Airfield.ground(end.x,end.z)>.47?'wall':
+   Airfield.land(end.x,end.z)?'ground':'water';
   const hits=[];
-  for(const a of candidates){
+  if(!miss)for(const a of candidates){
    const q=a.model.root.position;
    if(!rocket&&first!==a)continue;
    const delta=vec(q.x-end.x,q.y+.92-end.y,q.z-end.z);
@@ -133,32 +157,17 @@ const AirTools=(()=>{
    hits.push(knock(world,a,rocket&&d>1?Math.atan2(delta.x,delta.z):axis));
    if(hits.length===(rocket?8:1))break;
   }
-  const event={seq:++seq,seat,x:end.x,y:end.y,z:end.z,hits};
+  const event={seq:++seq,seat,x:end.x,y:end.y,z:end.z,hits,kind,port,at:t};
   if(Online.active())shot=event;
-  else world.receive(hits.map(h=>({...h,at:t})));
-  effect({...event,at:t,sx:p.x,sy:p.y,sz:p.z,angle:p.angle});
+  else{
+   const wait=World.airTime(seat,Math.hypot(end.x-p.x,end.y-p.y,end.z-p.z));
+   world.receive(hits.map(h=>({...h,at:t+wait,wait})));
+  }
+  effect({...event,sx:p.x,sy:p.y,sz:p.z,angle:p.angle,tilt:p.tilt,bank:p.bank});
+  if(rocket)port=-port;
   next=t+(rocket?1.25:.13);
  }
- const tracer=new THREE.MeshBasicMaterial({color:0xffdd72}),flash=new THREE.MeshBasicMaterial({color:0xffac48,wireframe:true});
- function effect(e){
-  if(!root()||journey)return;
-  const start=muzzle({x:e.sx,y:e.sy,z:e.sz,angle:e.angle},e.seat);
-  const end=vec(e.x,e.y,e.z),length=end.distanceTo(start);
-  if(start.distanceTo(pos)>240&&end.distanceTo(pos)>150)return;
-  let v=trails.find(v=>!v.active);
-  if(!v){
-   if(trails.length>=(lowPower?10:24))return;
-   v={line:new T.Mesh(cube,tracer),puff:new T.Mesh(orb,flash)};
-   root().add(v.line,v.puff);trails.push(v);
-  }
-  const rocket=e.seat===0;
-  Object.assign(v,{active:true,start,end,length,rocket,at:e.at,duration:rocket?clamp(length/200,.12,.45):.075});
-  v.line.position.copy(start);v.line.lookAt(end);v.puff.position.copy(end);
-  v.line.visible=v.puff.visible=false;
-  const d=start.distanceTo(pos);
-  if(d<95)Rotorcraft.burst(rocket,1-d/95);
- }
- function frame(p,locked,t){
+ function frame(p,locked,t,inside){
   if(locked)release();
   const ready=t>=next&&!shot;
   if(p&&armed()&&!locked){
@@ -167,22 +176,7 @@ const AirTools=(()=>{
    const label=t<next&&seat===0?'…':'＋';
    if($('airAim').textContent!==label)$('airAim').textContent=label;
   }
-  for(const v of trails){
-   if(!v.active)continue;
-   const age=Math.max(0,t-v.at),q=age/v.duration;
-   v.line.visible=q<1;
-   const tail=v.rocket?.29:.83;
-   if(q<1){
-    const start=Math.max(0,q-tail);
-    v.line.position.lerpVectors(v.start,v.end,(q+start)/2);
-    const width=v.rocket?.145:.044;
-    v.line.scale.set(width,width,Math.max(.09,v.length*(q-start)));
-   }
-   const k=(age-v.duration)/(v.rocket?.3:.12);
-   v.puff.visible=k>=0&&k<1;
-   if(v.puff.visible)v.puff.scale.setScalar((v.rocket?5:.52)*Math.sin(k*pi));
-   if(k>=1)v.active=false;
-  }
+  AirFX.frame(root(),t,inside);
  }
- return {roles,side,reset,dispose,station,menu,choose,commands,sync,release,trigger,frame};
+ return {roles,side,pivot,reset,dispose,station,menu,choose,commands,sync,release,trigger,frame};
 })();

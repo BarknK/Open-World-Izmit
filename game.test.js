@@ -1507,6 +1507,9 @@ test('Extra crowds, look steering and non-damaging aircraft effects in each regi
     fire(i,20+i*5);
     assert(p.fall,zone+' seat '+i);
     assert(Number.isFinite(p.fall.dx+p.fall.dz));
+    assert(p.fall.wait>0);
+    assert.equal(w.recover(p,.01),false);
+    assert.equal(p.fall.elapsed,0);
     w.recover(p,.6);
     assert(p.model.body.position.y<-.5);
     w.recover(p,3);assert(!p.fall);p.cooldown=0;
@@ -1514,5 +1517,39 @@ test('Extra crowds, look steering and non-damaging aircraft effects in each regi
    q.copy(save);
    Flight.switchSeat(0);Flight.toggle();assert(!Flight.active());
   }
+ `,client());
+});
+
+test('Air effects distinguish misses and impacts, reuse particles and release region resources',()=>{
+ vm.runInContext(`
+  const launch=(at,seat,kind)=>{
+   AirFX.spawn(scene,{seat,at,kind,sx:0,sy:6,sz:-35,x:0,y:0,z:-60},vec(0,6,-35));
+   return at+World.airTime(seat,Math.hypot(6,25));
+  };
+  const effect=()=>scene.getObjectByName('Uçuş efektleri');
+  const shot=launch(1,0,'ground');
+  AirFX.frame(scene,1.09,false);
+  const batch=effect(),rocket=scene.getObjectByName('Roket');
+  assert(rocket.visible&&batch.visible);
+  const first=rocket.position.clone();
+  AirFX.frame(scene,1.16,false);
+  assert(rocket.position.z<first.z);
+  AirFX.frame(scene,shot+.14,false);
+  assert(!rocket.visible&&batch.geometry.instanceCount>30);
+  for(const attribute of ['centerSize','stretch','tint']){
+   assert(batch.geometry.getAttribute(attribute).array.every(Number.isFinite));
+  }
+  AirFX.frame(scene,shot+3,false);assert(!batch.visible);
+  const dry=launch(6,2,'miss');
+  AirFX.frame(scene,dry+.13,false);assert(batch.visible);
+  const haze=batch.geometry.instanceCount;
+  const wet=launch(8,3,'water');
+  AirFX.frame(scene,wet+.13,true);
+  assert(effect()===batch&&batch.geometry.instanceCount>haze);
+  const second=launch(10,0,'wall');
+  AirFX.frame(scene,10.1,false);
+  assert.equal(scene.getObjectByName('Roket'),rocket);
+  assert.equal(scene.children.filter(m=>m.name==='Roket').length,1);
+  AirFX.dispose();assert(!effect()&&!rocket.parent);
  `,client());
 });

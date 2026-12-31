@@ -317,6 +317,7 @@ test('Four helicopter seats, role checks, in-flight swaps, pilot handover and sh
  assert(!check.hits?.length);
  const fired=await sync({token:pilot.token,pose:flyer,shot:rocket});
  assert.equal(fired.hits[0].id,4);
+ assert.equal(fired.hits[0].at,fired.clock+require('./world').airTime(0,Math.hypot(19,14)));
  const observer=await sync({token:left.token,airRide:owner,shot:{...rocket,seat:2,x:10,z:0,hits:[{...hit,id:2048,x:10,z:0}]}});
  assert.equal(observer.bursts[0].seat,0);assert.deepEqual(observer.hits.map(h=>h.id),[4,2048]);
  const limited=await sync({token:pilot.token,pose:flyer,shot:{...rocket,seq:2,hits:[{...hit,id:6}]}});
