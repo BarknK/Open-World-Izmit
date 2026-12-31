@@ -1,22 +1,75 @@
 'use strict';
 
-// Player vehicle controls shared by the campus and Sekapark.
-class PlayerDrive {
- constructor(scene,people,area){
-  this.scene=scene;
-  this.area=area;
-  this.alt=area.alt;
-  this.clear=area.clear;
-  this.walkable=area.walkable;
-  this.cameraClear=area.cameraClear;
-  this.poles=area.poles;
-  this.traffic=[];
+class PedestrianImpacts {
+ constructor(people,area){
+  this.extra=[];
+  this.alt=area.alt;this.walkable=area.walkable;this.poles=area.poles;
   this.people=people;
   people.forEach((a,i)=>{
    a.netId=i;
    a.homePose=a.model.root.position.clone();
    a.homeAngle=a.model.root.rotation.y;
   });
+ }
+ receive(hits){
+  for(const h of hits){
+   if(h.id>=World.firstPole&&h.id<World.firstExtra){this.poles?.receive(h);continue;}
+   const actor=h.id>=World.firstExtra?this.extra[h.id-World.firstExtra]:this.people[h.id];
+   if(!actor||actor.seated||actor.lastHit===h.at)continue;
+   actor.lastHit=h.at;
+   actor.fall={...h,elapsed:0};
+  }
+ }
+ recover(actor,dt,t=Online.clock()){
+  if(actor.cooldown>0)actor.cooldown-=dt;
+  if(!actor.fall)return false;
+  const m=actor.model,f=actor.fall;
+  const shared=f.at!=null&&Online.active();
+  f.elapsed=shared?Math.max(0,t-f.at):f.elapsed+dt;
+  const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v);};
+  const flight=clamp(f.elapsed/.62,0,1),arc=4*flight*(1-flight);
+  const sit=smooth(f.elapsed/.27)*(1-smooth((f.elapsed-1.14)/.64));
+  const p=m.root.position;
+  const resume=smooth((f.elapsed-1.78)/1.55);
+  const target=actor.track&&(shared||actor.timedRoute)?actor.track(t+(actor.shift||0)):f;
+  const x=f.x+f.dx*smooth(flight),z=f.z+f.dz*smooth(flight);
+  p.x=x+(target.x-x)*resume;p.z=z+(target.z-z)*resume;
+  const ground=this.alt(p.x,p.z);
+  p.y=ground+.04+arc*.76;
+  m.shadow.position.set(p.x,ground+.055,p.z);
+  if(resume>0){
+   m.body.rotation.x=0;m.body.position.z=0;
+   for(const {leg,arm} of m.limbs)leg.rotation.z=arm.rotation.z=0;
+   m.root.rotation.y=Math.atan2(target.x-x,target.z-z);
+   pose(m,2.1,dt,t);
+   if(f.elapsed>=3.33){
+    actor.fall=null;actor.cooldown=1.7;
+    if(!actor.track){p.copy(actor.homePose);m.root.rotation.y=actor.homeAngle;}
+    return false;
+   }
+   return true;
+  }
+  // Rotate around the hips. Feet come forward as the pelvis reaches the ground.
+  const lean=sit*(-.16+.39*smooth((f.elapsed-1)/.43));
+  m.body.rotation.set(lean,0,0);
+  m.body.position.set(0,.805*(1-Math.cos(lean))-.646*sit,-.805*Math.sin(lean));
+  for(const {leg,arm,side} of m.limbs){
+   leg.rotation.set(-1.52*sit-lean,0,side*.13*sit);
+   arm.rotation.set(-.72*sit,0,side*.52*sit);
+  }
+  return true;
+ }
+}
+
+// Player vehicle controls shared by the campus and Sekapark.
+class PlayerDrive extends PedestrianImpacts {
+ constructor(scene,people,area){
+  super(people,area);
+  this.scene=scene;
+  this.area=area;
+  this.clear=area.clear;
+  this.cameraClear=area.cameraClear;
+  this.traffic=[];
   this.contacts=[];
   this.driving=false;
   this.speed=this.slide=0;
@@ -86,7 +139,8 @@ class PlayerDrive {
    return front*sign>=0&&Math.abs(front)<2.44&&Math.abs(dx*v-dz*u)<1.29;
   };
   return Online.nearby().find(v=>!v.car&&!v.riding&&inside(v))||
-   this.people.find(actor=>!actor.fall&&!(actor.cooldown>0)&&inside(actor.model.root.position));
+   this.people.find(candidate)||this.extra.find(candidate);
+  function candidate(actor){return actor.model.root.visible&&!actor.fall&&!(actor.cooldown>0)&&inside(actor.model.root.position);}
  }
  sit(actor,angle=this.heading){
   if(!actor?.model||actor.seated||actor.fall||actor.cooldown>0||Math.abs(this.speed)<.15)return;
@@ -100,54 +154,6 @@ class PlayerDrive {
    actor.fall={...hit,elapsed:0,at:Online.active()?Online.clock():null};
    Online.impact(hit);return;
   }
- }
- receive(hits){
-  for(const h of hits){
-   if(h.id>=World.firstPole){this.poles?.receive(h);continue;}
-   const actor=this.people[h.id];
-   if(!actor||actor.seated||actor.lastHit===h.at)continue;
-   actor.lastHit=h.at;
-   actor.fall={...h,elapsed:0};
-  }
- }
- recover(actor,dt,t=Online.clock()){
-  if(actor.cooldown>0)actor.cooldown-=dt;
-  if(!actor.fall)return false;
-  const m=actor.model,f=actor.fall;
-  const shared=f.at!=null&&Online.active();
-  f.elapsed=shared?Math.max(0,t-f.at):f.elapsed+dt;
-  const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v);};
-  const flight=clamp(f.elapsed/.62,0,1),arc=4*flight*(1-flight);
-  const sit=smooth(f.elapsed/.27)*(1-smooth((f.elapsed-1.14)/.64));
-  const p=m.root.position;
-  const resume=smooth((f.elapsed-1.78)/1.55);
-  const target=actor.track&&(shared||actor.timedRoute)?actor.track(t):f;
-  const x=f.x+f.dx*smooth(flight),z=f.z+f.dz*smooth(flight);
-  p.x=x+(target.x-x)*resume;p.z=z+(target.z-z)*resume;
-  const ground=this.alt(p.x,p.z);
-  p.y=ground+.04+arc*.76;
-  m.shadow.position.set(p.x,ground+.055,p.z);
-  if(resume>0){
-   m.body.rotation.x=0;m.body.position.z=0;
-   for(const {leg,arm} of m.limbs)leg.rotation.z=arm.rotation.z=0;
-   m.root.rotation.y=Math.atan2(target.x-x,target.z-z);
-   pose(m,2.1,dt,t);
-   if(f.elapsed>=3.33){
-    actor.fall=null;actor.cooldown=1.7;
-    if(!actor.track){p.copy(actor.homePose);m.root.rotation.y=actor.homeAngle;}
-    return false;
-   }
-   return true;
-  }
-  // Rotate around the hips. Feet come forward as the pelvis reaches the ground.
-  const lean=sit*(-.16+.39*smooth((f.elapsed-1)/.43));
-  m.body.rotation.set(lean,0,0);
-  m.body.position.set(0,.805*(1-Math.cos(lean))-.646*sit,-.805*Math.sin(lean));
-  for(const {leg,arm,side} of m.limbs){
-   leg.rotation.set(-1.52*sit-lean,0,side*.13*sit);
-   arm.rotation.set(-.72*sit,0,side*.52*sit);
-  }
-  return true;
  }
  enter(start){
   this.driving=true;this.speed=0;this.heading=start.angle;

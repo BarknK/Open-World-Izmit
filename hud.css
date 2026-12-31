@@ -340,3 +340,18 @@ body.touch-ui #airToggle{top:calc(var(--top) + var(--pad) + 40px);right:var(--ri
 #airUp{grid-column:2}
 .touch-ui.flying #fps{display:none}
 @media(max-height:480px){.touch-ui.flying:not(.typing,.airGuest) #airKeys{bottom:46px}}
+#airKeys{pointer-events:none}
+#airKeys button{pointer-events:auto}
+body.flying:has(#airSeats:not([hidden])) :is(#airFire,#airKeys),body.flying:has(#airMenu:not([hidden])) :is(#airFire,#airKeys){visibility:hidden}
+#airSeats:not([hidden]){display:grid;position:absolute;right:0;top:calc(100% + 6px);background:#0b2935f5;padding:8px;gap:5px;border-radius:16px}
+#airSeats small{text-align:center;font-size:11px;padding:4px}
+#airSeats button:disabled{background:#28695f;color:#fff}
+#airSeats button:hover:not(:disabled),#airFire[data-held]{background:#ffcf78;color:#142e36}
+#airAim,#airFire{display:none}
+.flying:not(.typing) #airAim:not([hidden]){display:block;pointer-events:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);color:white;text-shadow:0 1px 3px #000,0 0 4px #000;font:bold 25px/1 sans-serif;text-align:center}
+.touch-ui.flying:not(.typing) #airFire:not([hidden]){position:fixed;display:grid;place-items:center;z-index:4;right:calc(var(--right) + 98px);bottom:max(54px,var(--thumb-y));width:46px;height:46px;border-radius:50%;font-size:12px;color:#ffe3a9;border:1px solid #ffcf78;background:#743c24d4;touch-action:none}
+.touch-ui.airGuest.flying:not(.typing) #airFire:not([hidden]){right:var(--right);width:60px;height:60px}
+.touch-ui #airSeats:not([hidden]){top:auto;bottom:calc(100% + 5px)}
+@media(max-height:480px){.touch-ui.flying:not(.typing) #airFire:not([hidden]){bottom:46px}}
+@media(max-width:420px){.touch-ui #airPanel{gap:3px}.touch-ui #airStats,.touch-ui #airPanel button{padding:6px;font-size:11px}}
+@media(max-width:900px){body.flying:not(.touch-ui) #airPanel{top:78px}}

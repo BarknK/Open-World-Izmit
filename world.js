@@ -135,6 +135,6 @@ const World=(()=>{
  function nearCinema({x,z}){
   return Math.hypot(x-amphitheatre.x*scale,z-amphitheatre.z*scale)<=46;
  }
- return {zones,hasTraffic,driveArea,amphitheatre,nearCinema,firstPole:400,poleLifetime:20,rings,scale,wrap,tram,transitAt,vehicleAtTime,stepBus,path,box,carBox,gap,touchesCircle,blockedByCar};
+ return {zones,hasTraffic,driveArea,amphitheatre,nearCinema,firstPole:400,firstExtra:2048,poleLifetime:20,rings,scale,wrap,tram,transitAt,vehicleAtTime,stepBus,path,box,carBox,gap,touchesCircle,blockedByCar};
 })();
 if(typeof module!=='undefined')module.exports=World;

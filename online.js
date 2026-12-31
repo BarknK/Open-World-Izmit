@@ -163,7 +163,8 @@ const Online=(()=>{
    transitSamples.push(snapshot);
    if(transitSamples.length>24)transitSamples.shift();
   }
-  if(data.hits?.length)activeDrive()?.receive(data.hits);
+  StreetLife.receive(data.centers);
+  if(data.hits?.length)StreetLife.impacts()?.receive(data.hits);
  }
  function candidate(){
   if(Flight.active()||Cinema.seated()||scene?.userData.explore?.riding||scene?.userData.explore?.indoor(pos)||!active()||journey||ride||wanted||!activeDrive()||activeDrive().driving||!World.driveArea(local()))return;
@@ -493,7 +494,7 @@ const Online=(()=>{
    if(chat)s.chatAfter=start+675;
    const pose=local(),same=s.ack&&s.lastPose&&Object.keys(pose).every(k=>pose[k]===s.lastPose[k]);
    const response=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({delta:true,ack:s.ack,token:s.token,name:s.token?undefined:playerName,pose:same?undefined:pose,ride:wanted||undefined,airRide:Flight.request(),hits:hits.length?hits:undefined,chatSince,presenceSince,chat,tomato:Social.action(),...Cinema.request()}),signal:AbortSignal.timeout(5000)});
+    body:JSON.stringify({delta:true,ack:s.ack,token:s.token,name:s.token?undefined:playerName,pose:same?undefined:pose,ride:wanted||undefined,airRide:Flight.request(),...Flight.commands(),hits:hits.length?hits:undefined,chatSince,presenceSince,chat,tomato:Social.action(),...Cinema.request()}),signal:AbortSignal.timeout(5000)});
    if(session!==s){if(response.ok)release((await response.json()).token);return;}
    if(response.status===409){
     const status=await response.json();if(session!==s)return;

@@ -6,16 +6,17 @@ const Flight=(()=>{
  const tell=text=>{if(typeof location!=='undefined')Online.message(text);};
  const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
  const remote=new Map(),releases=[],plumes=[];
+ let myUid=0;
  let pad,own,craft,home,passenger=0,wanted,seat=0,recovering=false,transfer=null;
  let vx=0,vy=0,vz=0,turn=0,inside=false,viewFar=0,colors=[0x147777],myColor=0x147777;
  const active=()=>!!own;
- function setup(){pad=Airfield.setup(root());}
+ function setup(){pad=Airfield.setup(root());StreetLife.setup();}
  function clearRemote(){
   for(const v of remote.values())v.model?.dispose();
   remote.clear();plumes.length=0;
  }
  function beforeRegion(){
-  clearRemote();Rotorcraft.audio(0,0,false);
+  AirTools.dispose();clearRemote();Rotorcraft.audio(0,0,false);
   craft?.dispose();craft=null;pad=null;
   if(home&&own)pos.copy(home);
  }
@@ -37,8 +38,25 @@ const Flight=(()=>{
   $('touchCamera').setAttribute('aria-pressed','false');
   viewFar=0;craft=Rotorcraft.create(root());
   if(!host)colors=[myColor];
+  station(index);
+ }
+ function station(index){
+  seat=index;
+  resetMotion();
+  AirTools.station(index,passenger||myUid);
+  $('airRoute').hidden=!!passenger||seat!==0;
+  $('airMenu').hidden=true;
+  document.body.classList.toggle('airGuest',!!passenger||seat!==0);
+  yaw=own.angle+pi+AirTools.side(seat)*pi/2;
+  pitch=seat>=2?.34:inside?.135:own.landed?.055:.25;
+ }
+ function switchSeat(index){
+  if(!own||recovering||!Number.isInteger(index)||index<0||index>3)return;
+  colors[seat]=undefined;colors[index]=myColor;
+  station(index);
  }
  function leave(){
+  AirTools.reset();
   const exit=Airfield.exit(pos.x,pos.z)||home;
   pos.copy(exit);
   player.root.rotation.y=own.angle;player.root.visible=true;
@@ -55,7 +73,7 @@ const Flight=(()=>{
   if(!passenger||!own){passenger=0;return;}
   transfer=null;
   if(own.landed){leave();return;}
-  passenger=0;wanted=undefined;recovering=true;
+  AirTools.reset();passenger=0;wanted=undefined;recovering=true;
   colors=[];colors[seat]=myColor;
   tell('Pilot ayrıldı. Otomatik iniş başladı.');
  }
@@ -87,7 +105,7 @@ const Flight=(()=>{
  }
  function toggleCamera(){
   inside=!inside;
-  pitch=inside?.135:.25;yaw=own.angle+pi;
+  pitch=inside?.135:.25;yaw=own.angle+pi+AirTools.side(seat)*pi/2;
   $('touchCamera').setAttribute('aria-pressed',String(inside));
  }
  function pose(){
@@ -107,11 +125,18 @@ const Flight=(()=>{
   }
  }
  function sync(data,peers,color){
-  myColor=color(data.id);
+  myColor=color(data.id);myUid=data.uid;
+  AirTools.sync(data);
+  if(data.control&&own){
+   passenger=0;wanted=undefined;recovering=false;
+   copyPose(own,data.control);station(data.control.station||0);
+  }
   const f=data.flight;
   if(f){
+   const changed=passenger!==f.pilot||seat!==f.seat;
    passenger=f.pilot;seat=f.seat;
-   if(!own||wanted)wanted=f.pilot;
+   if(!own||wanted||changed)wanted=f.pilot;
+   if(own&&changed)station(seat);
   }else if(passenger){
    if(!wanted&&own?.landed)leave();else recover();
   }else if(wanted&&data.airAck===wanted){
@@ -124,7 +149,7 @@ const Flight=(()=>{
    present.add(p.uid);
    let v=remote.get(p.uid);
    if(!v){v={p:{...p}};remote.set(p.uid,v);}
-   v.target=p;v.colors=[];v.colors[p.rescue||0]=color(p.id);
+   v.target=p;v.colors=[];v.colors[p.rescue||p.station||0]=color(p.id);
   }
   for(const [id,v] of remote)if(!present.has(id)){v.model?.dispose();remote.delete(id);}
   if(f){
@@ -134,7 +159,7 @@ const Flight=(()=>{
     if(f.zone!==Regions.current())transfer=f.zone;
     host.colors[seat]=myColor;colors=host.colors;
    }
-  }else{colors=[];colors[recovering?seat:0]=myColor;}
+  }else{colors=[];colors[seat]=myColor;}
   for(const {current:p} of peers.values()){
    if(!p?.pilot)continue;
    const seats=p.pilot===data.uid?colors:remote.get(p.pilot)?.colors;
@@ -142,7 +167,7 @@ const Flight=(()=>{
   }
  }
  function go(zone){
-  if(!own||!Object.hasOwn(names,zone)||zone===Regions.current()||Regions.busy()||recovering)return;
+  if(!own||(!passenger&&seat!==0)||!Object.hasOwn(names,zone)||zone===Regions.current()||Regions.busy()||recovering)return;
   if(!passenger&&own.y-Airfield.ground(own.x,own.z)<10){tell('Bölge değiştirmek için 10 m yüksel.');return;}
   $('airMenu').hidden=true;
   const target=remote.get(passenger)?.target;
@@ -157,11 +182,12 @@ const Flight=(()=>{
    pos.set(own.x,own.y,own.z);
    player.root.visible=player.shadow.visible=false;
    yaw=own.angle+pi;pitch=inside?.135:.25;viewFar=0;
-   craft=Rotorcraft.create(root());transfer=null;
+   craft=Rotorcraft.create(root());transfer=null;station(seat);
   });
  }
  function route(){
-  if(!own||passenger||recovering)return;
+  if(!own||passenger||recovering||seat!==0)return;
+  $('airSeats').hidden=true;
   $('airMenu').hidden=!$('airMenu').hidden;
   for(const id in names)$('air_'+id).hidden=id===Regions.current();
   if(!$('airMenu').hidden)HUD.pauseInput();
@@ -176,9 +202,11 @@ const Flight=(()=>{
   const damp=T.MathUtils.damp;
   p.rpm=Math.min(1,p.rpm+dt*.8);
   const power=clamp((p.rpm-.58)/.42,0,1);
-  turn=damp(turn,(key('KeyQ')-key('KeyE'))*1.67,6,dt);
-  const rotation=turn*dt;
-  yaw+=rotation;p.angle=wrap(p.angle+rotation);
+  if(!paused&&!recovering&&seat===0){
+   yaw+=(key('KeyQ')-key('KeyE'))*dt*1.72;
+   const rotation=clamp(wrap(yaw+pi-p.angle)*(1-Math.exp(-7*dt)),-3.8*dt,3.8*dt);
+   p.angle=wrap(p.angle+rotation);turn=dt?rotation/dt:0;
+  }else turn=0;
   const cos=Math.cos(p.angle),sin=Math.sin(p.angle);
   const factor=(p.landed&&!lift?0:power*(high?50:26))/Math.max(1,Math.hypot(forward,side));
   vx=damp(vx,(forward*sin-side*cos)*factor,forward||side?2.45:4.2,dt);
@@ -212,9 +240,20 @@ const Flight=(()=>{
   p.bank=damp(p.bank,((vz*sin-vx*cos)*.006+turn*.084)*tilt,5,dt);
  }
  function view(p,h){
-  const target=vec(p.x,p.y+1.35,p.z);
+  const gun=AirTools.side(seat);
+  if(gun){
+   const center=p.angle+pi+gun*pi/2;
+   yaw=center+clamp(wrap(yaw-center),-1.29,1.29);
+  }
+  // Keep the low chase camera below the avenue canopy during takeoff.
+  const rise=clamp(h/8,0,1);
+  const target=vec(p.x,p.y+(seat===0?3.25+.8*rise:1.35),p.z);
   const dir=vec(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
-  if(inside){
+  if(gun&&!inside){
+   const x=gun*1.86,z=-.49;
+   camera.position.set(p.x+x*Math.cos(p.angle)+z*Math.sin(p.angle),p.y+1.9,p.z-x*Math.sin(p.angle)+z*Math.cos(p.angle));
+   camera.lookAt(target.copy(camera.position).sub(dir));
+  }else if(inside){
    camera.position.set(...Rotorcraft.eye(seat)).applyEuler(new T.Euler(p.tilt,0,p.bank)).applyAxisAngle(up,p.angle);
    camera.position.add(pos);camera.lookAt(target.copy(camera.position).sub(dir));
   }else{
@@ -241,17 +280,18 @@ const Flight=(()=>{
     const old=own.angle;
     smooth(own,host.target,dt);yaw+=wrap(own.angle-old);
    }
-  }else physics(dt,paused||!$('airMenu').hidden);
+  }else physics(dt,paused||seat!==0||!$('airMenu').hidden||!$('airSeats').hidden);
   if(recovering&&own.landed){leave();return;}
   pos.set(own.x,own.y,own.z);
   const h=Math.max(0,pos.y-Airfield.ground(pos.x,pos.z));
   view(own,h);
-  const status=(recovering?'Otomatik iniş':passenger?'Yolcu '+seat:own.landed?'Yerde':'Pilot')+
+  const status=(recovering?'Otomatik iniş':seat?AirTools.roles[seat]:own.landed?'Yerde':'Pilot')+
    '   ·   '+Math.round(own.speed*3.6)+' km/sa   ·   '+Math.round(h)+' m';
   if($('airStats').textContent!==status)$('airStats').textContent=status;
  }
  function update(dt,t){
   root().userData.extendGround(pos.x,pos.z);
+  AirTools.frame(own,HUD.blocked()||recovering||!$('airMenu').hidden||!$('airSeats').hidden,t);
   plumes.length=0;
   let volume=0,rpm=0;
   function draw(p,model,seats,eye,distance){
@@ -307,9 +347,14 @@ const Flight=(()=>{
   if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)toggle();return true;}
   if(!own&&!wanted)return false;
   if(!e.repeat){
+   if(own&&!recovering){
+    if(e.code==='KeyU'){$('airMenu').hidden=true;AirTools.menu(colors);}
+    if(/^Digit[1-4]$/.test(e.code)&&$('airMenu').hidden)AirTools.choose(+e.code.at(-1)-1);
+    if(e.code==='KeyR')AirTools.trigger(true);
+   }
    if(e.code==='KeyC'&&own)toggleCamera();
    if(e.code==='KeyL')route();
-   if(e.code==='Escape'){$('airMenu').hidden=true;HUD.unlock();}
+   if(e.code==='Escape'){$('airSeats').hidden=$('airMenu').hidden=true;HUD.unlock();}
    if(e.code.startsWith('Digit')&&!$('airMenu').hidden)go(Object.keys(names)[+e.code.at(-1)-1]);
   }
   if(e.code==='Space'||e.code.startsWith('Arrow')||e.ctrlKey)e.preventDefault();
@@ -319,6 +364,12 @@ const Flight=(()=>{
  function init(){
   $('airToggle').onclick=()=>{$('airToggle').blur();toggle();};
   $('airRoute').onclick=route;
+  $('seatButton').onclick=()=>{if(!recovering){$('airMenu').hidden=true;AirTools.menu(colors);}};
+  for(let i=0;i<4;i++)$('airSeat'+i).onclick=()=>AirTools.choose(i);
+  releases.push(holdTouchButton($('airFire'),AirTools.trigger));
+  window.addEventListener('keyup',e=>{if(e.code==='KeyR')AirTools.trigger(false);});
+  window.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')AirTools.trigger(false);});
+  window.addEventListener('pointercancel',AirTools.release);
   for(const id in names)$('air_'+id).onclick=()=>go(id);
   for(const [button,key] of Object.entries({airUp:'Space',airDown:'ControlLeft',airLeft:'KeyQ',airRight:'KeyE',airFast:'ShiftLeft'})){
    releases.push(holdTouchButton($(button),v=>v?keys.add(key):keys.delete(key)));
@@ -328,6 +379,6 @@ const Flight=(()=>{
   setup();
  }
  return {init,setup,beforeRegion,active,update,step,sync,pose,request:()=>wanted,
-  cancelTransfer:()=>{transfer=null;if(passenger)recover();},moving:()=>transfer!==null,release:()=>releases.forEach(f=>f()),disconnect,
+  cancelTransfer:()=>{transfer=null;if(passenger)recover();},moving:()=>transfer!==null,commands:AirTools.commands,switchSeat,release:()=>{AirTools.release();releases.forEach(f=>f());},disconnect,
   toggle,toggleCamera,go,key,wash,dots};
 })();

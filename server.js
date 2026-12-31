@@ -45,6 +45,8 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
  const server=http.createServer();
  const slots=new Map(),traffic=new Traffic(),hits=new Map(),limit=playerLimit(capacity);
  const removeVoice=require('./voice-server')(server,slots);
+ const crew=require('./air-crew')(slots);
+ let shotNumber=0;
  const chat=[],presence=[];
  let presenceSequence=0;
  function announce(slot,joined){
@@ -110,7 +112,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    reapAt=time+200;
    for(const [token,s] of slots)if(time-s.time>15000)drop(token);
    for(const events of hits.values())for(const [id,h] of events.items){
-    if((time-epoch)/1000-h.at>(id>=World.firstPole?World.poleLifetime:5)){
+    if((time-epoch)/1000-h.at>(id>=World.firstPole&&id<World.firstExtra?World.poleLifetime:5)){
      events.items.delete(id);events.version++;
     }
    }
@@ -164,14 +166,68 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    out.traffic=snapshots.get(zone);slot.trafficAt=last;
   }
   // Impact IDs and versions are local to the current driving region.
-  const area=World.driveArea(slot.pose),events=hits.get(area);
+  if(zone!=='bus'){
+   if(!room.focus||time>=room.focus.next){
+    const centers=[],keys=new Set();
+    for(const {pose:p} of room.values()){
+     if(p.floor!==-1)continue;
+     const x=Math.round(p.x/24)*24,z=Math.round(p.z/24)*24,k=x+','+z;
+     if(keys.has(k))continue;
+     keys.add(k);centers.push([x,z]);
+     if(centers.length===16)break;
+    }
+    room.focus={centers,key:JSON.stringify(centers),next:time+1200};
+   }
+   if(full||slot.focus!==room.focus.key){out.centers=room.focus.centers;slot.focus=room.focus.key;}
+  }
+  const area=zone==='city'&&slot.pose.floor===-1?'city':World.driveArea(slot.pose),events=hits.get(area);
   const version=events?.version??0;
-  if(area&&(full||slot.hits!==version)){
+  if(area&&(zone!=='city'||events)&&(full||slot.hits!==version)){
    out.hits=events?[...events.items.values()]:[];
    slot.hits=version;
   }
+  if(room.bursts?.length){
+   const since=(time-epoch)/1000-.85;
+   while(room.bursts.length&&room.bursts[0].at<since)room.bursts.shift();
+   if(room.bursts.length&&room.bursts.at(-1).id>(slot.burst||0)){
+    out.bursts=room.bursts.filter(b=>b.id>(slot.burst||0)&&b.uid!==slot.uid);
+    slot.burst=room.bursts.at(-1).id;
+   }
+  }
   slot.lastZone=zone;
   return out;
+ }
+ // Visual bursts are short-lived room events. No player damage or pole hits.
+ function fire(slot,data,time,room){
+  const shot=data.shot,p=slot.pose;
+  if(!shot||!Number.isSafeInteger(shot.seq)||shot.seq<1||shot.seq<=(slot.lastShot||0))return;
+  slot.lastShot=shot.seq;
+  const seat=p.air?p.station||0:p.pilot?p.airSeat:-1;
+  if(p.rescue||![0,2,3].includes(seat)||shot.seat!==seat||time<(slot.nextShot||0))return;
+  const {x,y,z}=shot;
+  if(![x,y,z].every(Number.isFinite))return;
+  const range=Math.hypot(x-p.x,y-p.y,z-p.z);
+  if(range>340||range<.1)return;
+  const axis=p.angle+(seat===2?Math.PI/2:seat===3?-Math.PI/2:0);
+  if((x-p.x)*Math.sin(axis)+(z-p.z)*Math.cos(axis)<-6)return;
+  slot.nextShot=time+(seat?105:1100);
+  const at=(time-epoch)/1000;
+  const id=++shotNumber;
+  const event={id,uid:slot.uid,at,seat,x,y,z,sx:p.x,sy:p.y,sz:p.z,angle:p.angle};
+  room.bursts??=[];
+  room.bursts.push(event);
+  if(room.bursts.length>56)room.bursts.shift();
+  if(!Array.isArray(shot.hits))return;
+  if(!hits.has(p.zone))hits.set(p.zone,{items:new Map(),version:0});
+  const events=hits.get(p.zone);
+  for(const h of shot.hits.slice(0,seat?1:8)){
+   if(!h||!Number.isInteger(h.id)||h.id<0||h.id>=World.firstExtra+World.firstPole||
+      h.id>=World.firstPole&&h.id<World.firstExtra||events.items.has(h.id)||
+      ![h.x,h.z,h.dx,h.dz].every(Number.isFinite))continue;
+   if(Math.hypot(x-h.x,z-h.z)>(seat?1.2:5.1)||Math.hypot(h.dx,h.dz)>3.01)continue;
+   events.items.set(h.id,{id:h.id,x:h.x,z:h.z,dx:h.dx,dz:h.dz,at});
+   events.version++;
+  }
  }
  function postHits(data,slot,time){
   if(!slot.pose.car||slot.ride||!Array.isArray(data.hits))return;
@@ -180,10 +236,10 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
   if(!hits.has(area))hits.set(area,{items:new Map(),version:0});
   const events=hits.get(area),t=(time-epoch)/1000;
   for(const h of data.hits.slice(0,8)){
-   if(!h||!Number.isInteger(h.id)||h.id<0||h.id>=World.firstPole+1024||events.items.has(h.id)||
+   if(!h||!Number.isInteger(h.id)||h.id<0||(h.id>=World.firstPole+1024&&h.id<World.firstExtra||h.id>=World.firstExtra+World.firstPole)||events.items.has(h.id)||
       ![h.x,h.z,h.dx,h.dz].every(Number.isFinite))continue;
    const r=Math.hypot(h.dx,h.dz);
-   const pole=h.id>=World.firstPole;
+   const pole=h.id>=World.firstPole&&h.id<World.firstExtra;
    if(pole?(slot.pose.zone!=='campus'||Math.abs(r-1)>.001):(r<1.98||r>3.01))continue;
    if(Math.hypot(h.x-slot.pose.x,h.z-slot.pose.z)>12)continue;
    events.version++;events.items.set(h.id,{id:h.id,x:h.x,z:h.z,dx:h.dx,dz:h.dz,at:t});
@@ -232,6 +288,8 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
     announce(slot,true);
    }
    // Stable session UIDs prevent new owners of recycled player IDs inheriting passengers.
+   if(crew.pin(slot,data))pose=slot.pose;
+   if(pose.air&&slot.pose?.air&&slot.pose.station)pose.station=slot.pose.station;
    const previous=slot.pose?.pilot;
    const wanted=previous||data.airRide;
    let host=null,airSeat=slot.pose?.airSeat;
@@ -244,7 +302,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
      if(!p.landed||p.rescue||pose.air||slot.ride||!Social.onFoot(pose)||pose.floor!==-1||pose.zone!==p.zone||
         Math.hypot(pose.x-p.x,pose.z-p.z,pose.y-p.y)>6)host=null;
      else{
-      const taken=new Set();
+      const taken=new Set([p.station||0]);
       for(const other of slots.values())if(other.pose?.pilot===wanted)taken.add(other.pose.airSeat);
       airSeat=[1,2,3].find(i=>!taken.has(i));
       if(!airSeat)host=null;
@@ -301,6 +359,8 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
     for(const other of rooms.get(old.zone).values())if(other.ride===slot.id)other.ride=null;
    }
    postHits(data,slot,time);
+   const assignment=crew.update(slot,host,data,time);
+   if(!data.seatChange)fire(slot,data,time,rooms.get(slot.pose.zone));
    let chatAck=null;
    if(data.chat&&Number.isSafeInteger(data.chat.seq)&&data.chat.seq>0){
     const {seq}=data.chat;
@@ -315,7 +375,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    }
    const since=Number.isSafeInteger(data.chatSince)?data.chatSince:0;
    return reply(200,{token:data.delta&&data.token?undefined:token,id:slot.id,uid:slot.uid,limit,
-    flight:host?{pilot:host.uid,seat:airSeat,zone:host.pose.zone}:undefined,airAck:Number.isInteger(data.airRide)?data.airRide:undefined,...socialSync(slot,data,(time-epoch)/1000),...viewFor(slot,data,time),...cinemaSync(slot,data,time),denied,ride:slot.ride,seat:slot.ride?slot.seat:0,clock:(time-epoch)/1000,chatAck,
+    ...assignment,shotAck:data.shot?slot.lastShot:undefined,flight:slot.pose.pilot?{pilot:slot.pose.pilot,seat:slot.pose.airSeat,zone:slot.pose.zone}:undefined,airAck:Number.isInteger(data.airRide)?data.airRide:undefined,...socialSync(slot,data,(time-epoch)/1000),...viewFor(slot,data,time),...cinemaSync(slot,data,time),denied,ride:slot.ride,seat:slot.ride?slot.seat:0,clock:(time-epoch)/1000,chatAck,
     presence:presence.filter(entry=>entry.id>(Number.isSafeInteger(data.presenceSince)?data.presenceSince:0)),
     chat:since>=chatSequence?[]:chat.filter(entry=>entry.id>since)});
   }

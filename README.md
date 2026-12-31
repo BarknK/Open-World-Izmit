@@ -11,13 +11,21 @@
 | Tuş | İşlev |
 | --- | --- |
 | W / S, A / D | İleri ve geri uçuş, yana kayma |
+| Fare veya dokunarak bakış | Pilotun baktığı yöne dön |
 | Q / E | Sola ve sağa dönüş |
+| U veya Koltuk | Koltuk seçimi ve takas |
+| 1 / 2 / 3 / 4 | Pilot, ön yolcu, sol minigun, sağ minigun |
+| Sol tık veya R | Pilot için roket, arka koltuklar için basılı tutarak seri atış |
 | Boşluk | Yüksel |
 | X veya Ctrl | Alçal |
 | Shift | Hızlan |
 | C ve fare | Kokpit veya dış kamera, etrafa bakış |
 | L | Rota seçimi. 10 metre yükseldikten sonra 1 İzmit, 2 SEKA, 3 Umuttepe |
 | H | İnişten sonra araçtan ayrıl |
+
+Ön yolcu silah kullanmaz. Boş koltuğa doğrudan geçersin. Dolu bir koltuk seçtiğinde diğer oyuncu 12 saniye içinde senin koltuğunu seçerek takası kabul edebilir. Pilot yokken helikopter yavaşlayıp havada asılı kalır. Rota menüsü açıkken sayı tuşları bölge seçer.
+
+Mobilde **Koltuk** düğmesine dokun ve istediğin yeri seç. Pilot **Roket**, arka koltuklardaki oyuncular **Ateş** düğmesini kullanabilir. İsabet alan yayalar kısa süreliğine oturur pozisyona düşüp ayağa kalkar. Oyuncular ve hayvanlar etkilenmez.
 
 Mobilde soldaki hareket alanını ve sağdaki uçuş tuşlarını kullan. Rota menüsü ve kamera düğmesi dokunmatiktir. Bölge değişiminde pilot ile yolcular birlikte hedef pistin 24 metre üzerinde başlar. Pilotun bağlantısı kesilirse otomatik iniş devreye girer. Çatıya indikten sonra H ile araçtan ayrılırsan karakter yakınlardaki yürünebilir zemine geçer.
 

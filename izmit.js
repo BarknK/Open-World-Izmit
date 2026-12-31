@@ -301,7 +301,7 @@ function batch(root,dynamic=false,targetScene=scene) {
       const p=actor.owner.position;
       // The source meshes are hidden after batching. Respect their owner's visibility
       // when compacting instances (seated players, hidden vehicles, etc.).
-      actor.near=actor.owner.visible&&Math.abs(p.x-pos.x)<range&&Math.abs(p.z-pos.z)<range&&Math.abs(p.y-pos.y)<20;
+      actor.near=actor.owner.visible&&Math.abs(p.x-pos.x)<range&&Math.abs(p.z-pos.z)<range&&(Math.abs(p.y-pos.y)<20||Flight.active());
       if(actor.near){
         const radius=actor.owner.userData.radius||5;
         actor.near=visible.intersectsSphere(HUD.bounds(p,radius));
@@ -905,7 +905,7 @@ function animateStreet(dt,t) {
   for(const npc of walkers){
     if(Online.active()&&npc.p.distanceToSquared(pos)>HUD.actorRange()**2&&t<(npc.nextTick||0))continue;
     npc.nextTick=t+.22;
-    npc.update(dt,t);
+    if(!scene.userData.impacts.recover(npc,dt,t))npc.update(dt,t);
   }
   for(const [i,car] of cars.entries()){
     const p=car.root.position,z=Online.traffic()?.city?.[i];
@@ -1164,6 +1164,7 @@ view.onpointerdown=e=>{
   showPlaces(false);
   startMusic();
   if(e.pointerType==='mouse'){
+    if(Flight.active())AirTools.trigger(true);
     mouseLook={x:e.clientX,y:e.clientY};
     HUD.lock();
     return;
@@ -1593,6 +1594,7 @@ function render(now){
     if(drive?.driving)drive.step(dt);else control(dt,time);
   }
   if(Regions.busy()){requestAnimationFrame(render);return;}
+  StreetLife.update(dt,worldTime);
   Flight.update(dt,worldTime);
   Social.frame(worldTime);
   if(campusActive){

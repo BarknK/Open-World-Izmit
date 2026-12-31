@@ -1160,7 +1160,14 @@ test('Two game clients share seats, impact playback and dismount through the rea
  await b.poll('render(last+20)');
  b.run("assert(Regions.current()==='seka'&&Flight.active()&&pos.y>15)");
  await a.poll();await b.poll();
- b.run("Flight.disconnect();for(let i=0;i<140&&Flight.active();i++)Flight.step(.05,false);assert(!Flight.active()&&player.root.visible&&pos.y<2)");
+ await b.poll("AirTools.choose(2)");await a.poll();
+ b.run("Flight.step(.04,false);assert($('airStats').textContent.includes('Sol minigun'))");
+ now+=510;
+ await b.poll("AirTools.choose(0)");await a.poll();
+ await a.poll("AirTools.choose(2)");await b.poll();await a.poll();
+ a.run("Flight.step(.04,false);assert(Flight.request()&&$('airStats').textContent.includes('Sol minigun'))");
+ b.run("Flight.step(.04,false);assert(Flight.pose().air&&!Flight.request()&&pos.y>15)");
+ a.run("Flight.disconnect();for(let i=0;i<140&&Flight.active();i++)Flight.step(.05,false);assert(!Flight.active()&&player.root.visible&&pos.y<2)");
 
 });
 
@@ -1467,5 +1474,45 @@ test('Helicopter takeoff, hover, caps, rooftop and transfer across all three ope
   stepFlight(95,'ControlLeft');assert(Flight.pose().landed);
   Flight.toggle();assert(!Flight.active()&&player.root.visible&&allowed(pos.x,pos.z));
   assert.equal(camera.far,245*HUD.viewRatio());
+ `,client());
+});
+test('Extra crowds, look steering and non-damaging aircraft effects in each region',()=>{
+ vm.runInContext(`
+  for(const zone of ['city','seka','campus']){
+   if(Regions.current()!==zone)Regions.change(zone);
+   render(last+20);
+   const w=StreetLife.impacts();
+   assert.equal(w.extra.length,w.people.length);
+   assert(w.extra.every(a=>a.line&&a.model.root.visible));
+   assert(w.extra.filter(a=>a.model.root.position.distanceTo(pos)<50).length>=9);
+   Flight.toggle();assert(Flight.active());
+   const old=Flight.pose().angle;
+   yaw+=.83;
+   for(let i=0;i<25;i++)Flight.step(.04,false);
+   assert(Math.cos(Flight.pose().angle-old-.83)>.999);
+   const p=w.people.find(a=>!a.seated&&!a.onBoard&&a.model.root.visible);
+   const q=p.model.root.position,save=q.clone();
+   const fire=(index,t)=>{
+    Flight.switchSeat(index);Flight.step(.04,false);
+    const axis=Flight.pose().angle+AirTools.side(index)*pi/2;
+    const u=Math.sin(axis),v=Math.cos(axis);
+    const dist=index===0?4:1.9;
+    q.set(pos.x+u*dist,pos.y,pos.z+v*dist);
+    camera.position.set(q.x-u*1.2,q.y+.98,q.z-v*1.2);
+    camera.lookAt(q.x,q.y+.98,q.z);
+    AirTools.trigger(true);Flight.update(.02,t);AirTools.trigger(false);
+   };
+   fire(1,10);assert(!p.fall);
+   for(const i of [0,2,3]){
+    fire(i,20+i*5);
+    assert(p.fall,zone+' seat '+i);
+    assert(Number.isFinite(p.fall.dx+p.fall.dz));
+    w.recover(p,.6);
+    assert(p.model.body.position.y<-.5);
+    w.recover(p,3);assert(!p.fall);p.cooldown=0;
+   }
+   q.copy(save);
+   Flight.switchSeat(0);Flight.toggle();assert(!Flight.active());
+  }
  `,client());
 });

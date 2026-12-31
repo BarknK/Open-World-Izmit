@@ -32,18 +32,42 @@ const Rotorcraft=(()=>{
    box(arm,white,0,.77,0,.052,.15,.12);
   }
   MotorCar.pack(rotor);MotorCar.pack(tail);
-  const mounts=seats.map(([x,z])=>{
-   soft(inside,black,x,1.01,z,.75,.18,.71);
-   soft(inside,navy,x,1.41,z-.32,.72,.86,.17);
-   soft(inside,0xd78747,x,1.79,z-.31,.49,.3,.21);
-   return {mount:group(detail,x,.49,z)};
+  const mounts=seats.map(([x,z],i)=>{
+   const chair=group(inside,x,0,z,i>=2?(i===2?pi/2:-pi/2):0);
+   soft(chair,black,0,1.01,0,.75,.18,.71);
+   soft(chair,navy,0,1.41,-.32,.72,.86,.17);
+   soft(chair,0xd78747,0,1.79,-.31,.49,.3,.21);
+   return {mount:group(detail,x,.49,z,chair.rotation.y)};
   });
+  const guns=[];
   for(const side of [-1,1]){
    box(inside,white,side*1.08,1.03,0,.055,.18,3.06);
    box(inside,amber,side*1.1,.87,.13,.045,.09,2.84);
    box(inside,navy,side*1.006,1.63,0,.08,1.12,.095);
    box(inside,white,side*.98,1.7,1.43,.095,1.25,.095).rotation.x=-.41;
-   box(detail,white,side*1.022,1.62,.04,.025,1.08,2.58).material=glass;
+   box(detail,white,side*1.022,1.62,.715,.025,1.08,1.25).material=glass;
+   // Sliding door parked behind the gunner, with jamb, rail and step.
+   box(inside,white,side*.982,1.62,-1.12,.085,1.15,.09);
+   box(inside,navy,side*1.043,2.14,-.96,.09,.09,1.94);
+   soft(inside,teal,side*1.02,1.55,-1.51,.115,1.12,.78);
+   box(inside,navy,side*1.086,1.73,-1.51,.024,.58,.62);
+   box(inside,amber,side*1.12,1.34,-1.29,.05,.04,.2);
+   box(inside,black,side*1.17,.72,-.5,.38,.075,1.2);
+   const mount=group(detail,side*1.07,1.32,-.49,side*pi/2);
+   rod(inside,black,side*1.085,1.09,-.49,.074,.49);
+   soft(inside,navy,side*1.06,1.32,-.49,.48,.27,.34);
+   for(let n=0;n<6;n++){
+    const a=n*pi/3;
+    rod(mount,black,.079*Math.cos(a),.079*Math.sin(a),.51,.031,.89).rotation.x=pi/2;
+   }
+   for(const z of [.28,.8])rod(mount,0x667781,0,0,z,.123,.073).rotation.x=pi/2;
+   MotorCar.pack(mount);guns.push({mount,seat:side>0?2:3});
+   box(inside,navy,side*1.26,.78,.64,.63,.15,.29);
+   rod(inside,black,side*1.42,.78,.96,.237,1.27).rotation.x=pi/2;
+   for(const u of [-1,1])for(const v of [-1,1]){
+    rod(inside,0x79949a,side*1.42+.09*u,.78+.09*v,1.595,.08,.042).rotation.x=pi/2;
+    rod(inside,black,side*1.42+.09*u,.78+.09*v,1.62,.056,.042).rotation.x=pi/2;
+   }
    for(const z of [.2,-.93])box(inside,black,side*1.094,1.16,z,.06,.049,.2);
    for(const z of [1.02,-1.12]){
     rod(gear,navy,side*.76,.42,z,.056,.61).rotation.z=side*.54;
@@ -84,6 +108,7 @@ const Rotorcraft=(()=>{
    detail.visible=distance<(lowPower?52:96);
    if(!detail.visible)return;
    MotorCar.occupySeats(mounts,colors,eye);
+   for(const gun of guns)if(colors[gun.seat]!=null)gun.mount.rotation.z=t*9;
    const h=Math.max(0,p.y-base);
    gear.position.y=clamp((h-2)/5,0,1)*.49;
    beacon.visible=t%1<.18;
@@ -106,7 +131,7 @@ const Rotorcraft=(()=>{
   }
   return {draw,dispose,root};
  }
- function eye(i){const [x,z]=seats[i];return [x,1.78,z+.04];}
+ function eye(i){const [x,z]=seats[i];return [i>=2?x*1.45:x,1.78,z+.04];}
  // One spatially attenuated engine mix per listener, even in a crowded area.
  let context,engine;
  function unlock(){
@@ -141,5 +166,13 @@ const Rotorcraft=(()=>{
   engine.filter.frequency.setTargetAtTime(inside?188:475,t,.08);
   engine.out.gain.setTargetAtTime(.115*volume*rpm,t,.08);
  }
- return {create,eye,unlock,audio};
+ function burst(rocket,level){
+  if(!context||context.state!=='running')return;
+  const t=context.currentTime,d=rocket?.33:.078,o=context.createOscillator(),g=context.createGain();
+  o.type='triangle';o.frequency.setValueAtTime(rocket?320:510,t);
+  o.frequency.exponentialRampToValueAtTime(rocket?48:128,t+d);
+  g.gain.setValueAtTime(.105*level,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g).connect(context.destination);o.start();o.stop(t+d);
+ }
+ return {create,eye,unlock,audio,burst};
 })();
