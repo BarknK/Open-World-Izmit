@@ -563,6 +563,7 @@ const Online=(()=>{
    const name=input.value.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/gu,' ').trim();
    if(!name){input.setCustomValidity('Oyuncu adı gir.');input.reportValidity();return;}
    playerName=name;
+   Voice.requestPermission();
    dialog.close();
    join();
   };

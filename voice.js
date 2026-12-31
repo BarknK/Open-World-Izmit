@@ -3,6 +3,35 @@ const Voice=(()=>{
  let ctx,output,worklet,link,token,uid,retry,connected=false;
  let mic,opening=false,generation=0,error='',volume=80,listening=true;
  const speakers=new Map(),muted=new Set();
+ let asking=false,permissionIssue='',permissionStatus;
+ const capture=()=>navigator.mediaDevices.getUserMedia({
+  audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false
+ });
+ function micProblem(e){
+  if(e.name==='NotAllowedError'||e.name==='SecurityError')return 'Mikrofon izni verilmedi. Site ayarlarından mikrofona izin verip tekrar dene.';
+  if(e.name==='NotFoundError')return 'Mikrofon bulunamadı.';
+  if(e.name==='NotReadableError')return 'Mikrofona erişilemiyor. Cihazı ve sistem izinlerini kontrol et.';
+  return 'Mikrofon açılamadı. Cihazı ve izinleri kontrol et.';
+ }
+ // Called directly from the join gesture. Never route this stream to the audio graph.
+ async function requestPermission(){
+  if(!available()||asking||opening||mic||permissionStatus?.state==='granted')return;
+  permissionIssue='';
+  if(!navigator.mediaDevices?.getUserMedia){
+   permissionIssue='Mikrofon için HTTPS veya localhost ve güncel bir tarayıcı gerekiyor.';
+   refresh();return;
+  }
+  asking=true;
+  try{
+   const stream=await capture();
+   stream.getTracks().forEach(track=>track.stop());
+  }catch(e){
+   permissionIssue=micProblem(e);
+   if(token)Online.message(permissionIssue);
+  }finally{
+   asking=false;refresh();
+  }
+ }
  const available=()=>typeof WebSocket!=='undefined'&&typeof location!=='undefined'&&typeof window.AudioContext==='function';
  const send=text=>{if(link?.readyState===1)link.send(text);};
  function prepare(){
@@ -27,7 +56,7 @@ const Voice=(()=>{
    $('voice'+id+'Text').textContent=(id==='Mic'?'Mikrofon':'Gelen ses')+(enabled?' açık':' kapalı');
   }
   $('voiceVolume').value=volume;$('voiceLevel').textContent='%'+volume;
-  $('voiceStatus').textContent=error||(!connected?'Ses sunucusuna bağlanılıyor…':opening?'Mikrofon izni bekleniyor…':
+  $('voiceStatus').textContent=error||permissionIssue||(asking||opening?'Mikrofon izni bekleniyor…':!connected?'Ses sunucusuna bağlanılıyor…':
    ctx?.state==='suspended'?'Sesi etkinleştirmek için ekrana dokun.':micOn?'Mikrofonun açık. Tüm bölgeler seni duyabilir.':'Mikrofonun kapalı.');
   $('voiceBar').classList.toggle('voice-offline',!connected);
  }
@@ -97,7 +126,12 @@ const Voice=(()=>{
  async function toggleMic(){
   error='';
   if(mic||opening){stopMic();return;}
-  if(!connected){error='Ses bağlantısı henüz hazır değil.';refresh();return;}
+  if(asking){Online.message('Tarayıcıdaki mikrofon izni isteğini yanıtla.');return;}
+  if(!connected){
+   error='Ses bağlantısı henüz hazır değil.';refresh();Online.message(error);
+   requestPermission();return;
+  }
+  permissionIssue='';
   prepare();
   if(!ctx?.audioWorklet||!navigator.mediaDevices?.getUserMedia){
    error='Mikrofon için HTTPS veya localhost ve güncel bir tarayıcı gerekiyor.';refresh();return;
@@ -106,10 +140,10 @@ const Voice=(()=>{
   opening=true;refresh();
   let stream;
   try{
+   stream=await capture();
+   if(current!==generation||!connected||document.hidden){stream.getTracks().forEach(t=>t.stop());return;}
    worklet??=ctx.audioWorklet.addModule('voice-codec.js');
    await worklet;
-   if(current!==generation)return;
-   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false});
    if(current!==generation||!connected||document.hidden){stream.getTracks().forEach(t=>t.stop());return;}
    const track=stream.getAudioTracks()[0],source=ctx.createMediaStreamSource(stream);
    const node=new AudioWorkletNode(ctx,'izmit-mic',{channelCount:1,channelCountMode:'explicit'});
@@ -128,9 +162,8 @@ const Voice=(()=>{
    stream?.getTracks().forEach(t=>t.stop());
    if(current!==generation)return;
    worklet=null;
-   error=e.name==='NotAllowedError'?'Mikrofon izni verilmedi. Tarayıcı izinlerini kontrol et.':
-    e.name==='NotFoundError'?'Mikrofon bulunamadı.':'Mikrofon açılamadı. Cihazı ve izinleri kontrol et.';
-   Online.message(error);
+   permissionIssue=micProblem(e);
+   Online.message(permissionIssue);
   }finally{if(current===generation){opening=false;refresh();}}
  }
  function applySound(){
@@ -161,6 +194,7 @@ const Voice=(()=>{
    if(msg.ready){
     uid=msg.ready;connected=true;error='';
     msg.speakers.forEach(add);applySound();
+    if(permissionIssue)Online.message(permissionIssue);
    }else if(msg.on)add(msg.on);
    else if(msg.off)forget(msg.off);
   };
@@ -187,6 +221,13 @@ const Voice=(()=>{
  }
  function init(){
   if(!available())return;
+  navigator.permissions?.query?.({name:'microphone'}).then(status=>{
+   permissionStatus=status;
+   status.onchange=()=>{
+    if(status.state==='granted'){permissionIssue='';refresh();}
+    else if(mic)stopMic();
+   };
+  }).catch(()=>{});
   $('voiceMic').onclick=$('voiceMicText').onclick=toggleMic;
   $('voiceHear').onclick=$('voiceHearText').onclick=toggleHear;
   $('voiceSettings').onclick=open;
@@ -211,5 +252,5 @@ const Voice=(()=>{
   }
   return true;
  }
- return {init,prepare,bind,disconnect,key};
+ return {init,prepare,requestPermission,bind,disconnect,key};
 })();

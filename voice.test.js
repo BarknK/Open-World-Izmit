@@ -78,3 +78,35 @@ test('Voice is global, authenticated, never echoed and stops on mute or game dep
  const left=once(a.socket,'close');
  await api({token:a.token},'leave');await left;
 });
+
+test('Join permission probe never publishes mic audio and releases tracks immediately',async()=>{
+ const vm=require('node:vm');
+ const nodes=new Map();
+ const $=id=>{
+  if(!nodes.has(id))nodes.set(id,{classList:{toggle(){}},setAttribute(k,v){this[k]=v;}});
+  return nodes.get(id);
+ };
+ let captures=0,stopped=0,resolve,deny=false;
+ const navigator={mediaDevices:{getUserMedia(options){
+  assert(options.audio&&options.video===false);
+  captures++;
+  if(deny)return Promise.reject({name:'NotAllowedError'});
+  return new Promise(done=>{resolve=done;});
+ }}};
+ const context=vm.createContext({$,navigator,document:{addEventListener(){}},window:{AudioContext:class {}},WebSocket:class {},location:{protocol:'https:'}});
+ const voice=vm.runInContext(require('node:fs').readFileSync('voice.js','utf8')+'\nVoice',context);
+ voice.init();
+ assert.equal(captures,0);
+ const first=voice.requestPermission();
+ assert.equal(captures,1);
+ await voice.requestPermission();
+ assert.equal(captures,1);
+ resolve({getTracks:()=>[{stop(){stopped++;}}]});
+ await first;
+ assert.equal(stopped,1);
+ assert.equal($('voiceMic')['aria-pressed'],'false');
+ deny=true;
+ await voice.requestPermission();
+ assert.match($('voiceStatus').textContent,/izin/);
+ assert.equal($('voiceMic')['aria-pressed'],'false');
+});

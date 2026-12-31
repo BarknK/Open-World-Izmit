@@ -12,7 +12,7 @@ Bu özellikler üç haritada da aynı bölgedeki oyunculara gösterilir. Dağıt
 
 ## Sesli sohbet
 
-Çarşı, Umuttepe ve Sekapark aynı ses kanalını kullanır. Mikrofon ilk girişte kapalıdır. K ile konuşmayı, N ile diğer oyuncuların sesini açıp kapatabilirsin. J ayarları açar. Telefon ve tablette oyuncu sayısının altındaki mikrofon, kulaklık ve ses dalgası simgelerini kullan. Ayarlardan bir kişiyi susturabilir veya sohbet sesini değiştirebilirsin. Bunlar müzik ve sinema sesinden bağımsızdır.
+Çarşı, Umuttepe ve Sekapark aynı ses kanalını kullanır. Oyuna başla düğmesine bastığında tarayıcı mikrofon izni isteyebilir. İzin versen de mikrofon kapalı başlar. İzni reddedersen diğer oyuncuları dinleyebilir ve oyuna devam edebilirsin. K ile konuşmayı, N ile diğer oyuncuların sesini açıp kapatabilirsin. J ayarları açar. Telefon ve tablette oyuncu sayısının altındaki mikrofon, kulaklık ve ses dalgası simgelerini kullan. Ayarlardan bir kişiyi susturabilir veya sohbet sesini değiştirebilirsin. Bunlar müzik ve sinema sesinden bağımsızdır.
 
 Mikrofon için localhost veya HTTPS üzerinden bağlanıp tarayıcı izni ver. Sekme gizlendiğinde veya bağlantı koptuğunda mikrofon kapanır. Tekrar konuşmak için yeniden aç. Sunucu sesi kaydetmeden iletir. Kanal tüm çevrimiçi oyunculara açıktır.
 
