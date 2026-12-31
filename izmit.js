@@ -295,7 +295,7 @@ function batch(root,dynamic=false,targetScene=scene) {
     root.clear();
   }
   return ()=>{
-    const range=HUD.actorRange();
+    const range=root.userData.actorRange||HUD.actorRange();
     const visible=HUD.frustum();
     for(const actor of actorGroups.values()){
       const p=actor.owner.position;
@@ -1262,7 +1262,6 @@ function holdTouchButton(button,setPressed){
 const releaseRun=holdTouchButton($('run'),value=>running=value);
 const releaseBoost=holdTouchButton($('boost'),value=>touchBoost=value);
 function resetMovementInput(){
-  mouseLook=null;
   keys.clear();
   for(const id of cameraPointers.keys())if(view.hasPointerCapture(id))view.releasePointerCapture(id);
   cameraPointers.clear();
@@ -1271,7 +1270,7 @@ function resetMovementInput(){
 window.addEventListener('blur',resetMovementInput);
 touchLayout?.addEventListener('change',()=>{resetMovementInput();resize();});
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)resetMovementInput();
+  if(document.hidden)HUD.pauseInput();
 });
 function walkable(x,z,radius=.27) {
   if(Regions.current()==='seka'){
@@ -1558,6 +1557,7 @@ function render(now){
   adjustRenderScale(elapsed);
   const dt=Math.min(.065,elapsed);
   last=now; time+=dt;
+  if(!campusActive&&Cinema.pinned())Cinema.draw();
   const paused=HUD.blocked();
   Online.update(dt,time);
   const worldTime=Online.clock();

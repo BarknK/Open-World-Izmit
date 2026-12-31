@@ -3,7 +3,7 @@
 const Cinema=(()=>{
  const W=1280,H=720;
  let show=null,version=-1,pending=null,seq=0,focus=false,video=null;
- let controller=false,sitting=false,volume=75,muted=true;
+ let pinned=false,controller=false,sitting=false,volume=75,muted=true;
  let apiPromise=null,duck=false,visible=false,nextCheck=0,failReason='',ended=false;
  function parseLink(raw){
   try{
@@ -246,7 +246,24 @@ const Cinema=(()=>{
   focus=false;document.body.classList.remove('watching-tv');
   resetMovementInput();
  }
+ function setPinned(value){
+  pinned=value;
+  $('cinemaPin').checked=value;
+  document.body.classList.toggle('tv-pinned',value);
+  if(value&&focus)exit();
+  if(!value&&!near()){
+   destroy();$('cinemaControls').hidden=true;setDuck(false);
+   if($('cinemaDialog').open)$('cinemaDialog').close();
+  }
+  nextCheck=0;
+ }
+ function leaveCampus(){
+  if(!pinned){reset();return;}
+  stand();exit();pending=null;
+  if($('cinemaDialog').open)$('cinemaDialog').close();
+ }
  function reset(){
+  if(pinned)setPinned(false);
   stand();setDuck(false);controller=false;
   exit();destroy();version=-1;show=pending=null;ended=false;failReason='';
   $('cinemaControls').hidden=true;
@@ -256,6 +273,7 @@ const Cinema=(()=>{
   if(!near())return;
   HUD.pauseInput();Online.closeChat();
   if($('cinemaDialog').open)$('cinemaDialog').close();
+  if(pinned)setPinned(false);
   focus=true;document.body.classList.add('watching-tv');
   failReason='';nextCheck=0;
  }
@@ -308,21 +326,26 @@ const Cinema=(()=>{
  }
  function draw(){
   const nearby=near(),dialog=$('cinemaDialog');
-  setDuck(nearby||focus||lookingAtScreen());
-  if(!nearby&&dialog.open)dialog.close();
-  const hide=!nearby||Online.chatOpen()||!!dialog.open;
+  setDuck(!!(nearby||focus||(pinned&&show&&!ended&&!failReason)||(campusActive&&lookingAtScreen())));
+  if(!nearby&&!pinned&&dialog.open)dialog.close();
+  if(pinned&&$('screenProjection').hidden){
+   const status=failReason?'Yayın açılamadı':ended?'Yayın sona erdi':show?'Bağlanıyor…':'Yayın bekleniyor';
+   if($('standbyText').textContent!==status)$('standbyText').textContent=status;
+  }
+  const hide=(!nearby&&!pinned)||Online.chatOpen()||!!dialog.open;
   if($('cinemaControls').hidden!==hide)$('cinemaControls').hidden=hide;
   if(typeof location==='undefined')return;
   updatePlayer(nearby);
+  if(!campusActive)return;
   // In walking mode, cut a depth-tested window through the canvas to the iframe below.
   // The dedicated cinema camera keeps the player above the canvas for native controls.
   const mat=campusScene.userData.cinema.surface.material;
-  const opacity=visible&&video?.ready&&!focus?0:1;
+  const opacity=visible&&video?.ready&&!focus&&!pinned?0:1;
   if(mat.opacity!==opacity){mat.opacity=opacity;mat.color.setScalar(opacity);}
  }
  function updatePlayer(nearby){
-  if(!nearby||!show||ended||failReason||document.hidden||(!$('cinemaDialog').open&&document.querySelector('dialog[open]'))||
-     !project(campusScene.userData.cinema)){
+  if(!show||ended||failReason||document.hidden||(!pinned&&(!nearby||
+     (!$('cinemaDialog').open&&document.querySelector('dialog[open]'))||!project(campusScene.userData.cinema)))){
    if(visible)suspend();
    if(!nearby&&video)destroy();
    return;
@@ -367,19 +390,20 @@ const Cinema=(()=>{
  function describe(){
   $('nowShowing').textContent=failReason||(ended?'Gösterim sona erdi.':show?
    (show.live?'Canlı yayın':show.paused?'Duraklatıldı':'Yayında')+' · '+show.name:'Şu anda yayın yok.');
-  $('cinemaWatch').hidden=focus&&!failReason;
+  const local=near();
+  $('cinemaForm').hidden=!local||!Online.active();
+  $('cinemaWatch').hidden=!local||focus&&!failReason;
   $('cinemaExit').hidden=!focus;
   soundLabels();
-  $('cinemaTimeline').hidden=!controller||!show||show.live||ended;
+  $('cinemaTimeline').hidden=!local||!controller||!show||show.live||ended;
   $('cinemaPause').textContent=show?.paused?'Devam et':'Duraklat';
   for(const id of ['cinemaBack','cinemaPause','cinemaNext'])$(id).disabled=!!pending;
-  $('cinemaStop').hidden=!show;
+  $('cinemaStop').hidden=!local||!show;
   $('cinemaWatch').textContent=failReason?'Tekrar dene':'Ekrana bak';
   $('cinemaStart').disabled=$('cinemaStop').disabled=!!pending;
  }
  function open(){
-  if(!campusActive||journey||document.querySelector('dialog[open]'))return;
-  if(!near())return;
+  if((!pinned&&!near())||document.querySelector('dialog[open]'))return;
   HUD.pauseInput();Online.closeChat();readSound();
   $('cinemaError').textContent='';describe();
   $('cinemaDialog').showModal();
@@ -390,10 +414,11 @@ const Cinema=(()=>{
   $('cinemaError').textContent='';describe();Online.refresh();
  }
  function request(){
-  return campusActive?{cinemaVersion:version,cinema:pending||undefined}:{};
+  if(campusActive)return {cinemaVersion:version,cinema:pending||undefined};
+  return pinned?{cinemaVersion:version,cinemaFollow:true}:{};
  }
  function receive(data){
-  if(!campusActive)return;
+  if(!campusActive&&!pinned)return;
   if(data.cinemaVersion!==undefined&&data.cinemaVersion!==version){
    const same=show&&data.show&&show.id===data.show.id;
    if(!same)destroy();
@@ -410,11 +435,15 @@ const Cinema=(()=>{
   if(data.cinemaAck.error){$('cinemaError').textContent=data.cinemaAck.error;return;}
   if(update||!$('cinemaDialog').open)return;
   $('cinemaDialog').close();
-  if(start)watch();else exit();
+  if(start&&!pinned)watch();else exit();
  }
  function init(){
   if(typeof location==='undefined')return;
   $('cinemaMenu').onclick=open;$('cinemaWatch').onclick=watch;$('cinemaExit').onclick=()=>{$('cinemaDialog').close();exit();};
+  $('cinemaPin').onchange=e=>{
+   setPinned(e.target.checked);
+   if($('cinemaDialog').open)$('cinemaDialog').close();
+  };
   $('cinemaClose').onclick=()=>$('cinemaDialog').close();
   $('cinemaStop').onclick=()=>send('');
   $('cinemaPause').onclick=()=>control(position(),!show.paused);
@@ -431,7 +460,7 @@ const Cinema=(()=>{
    send(link.video,$('cinemaLive').checked);
   };
   $('cinemaAudio').onclick=()=>{
-   if(!near())return;
+   if(!near()&&!pinned)return;
    if(!$('cinemaDialog').open)readSound();
    setSound(volume||75,!muted);
   };
@@ -439,7 +468,7 @@ const Cinema=(()=>{
   document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();});
  }
  return {init,install,placement,near,adjustVolume,request,receive,reset,open,exit,suspend,draw,beforeRender,parseLink,
-  seat,toggleSeat,seatPose,stand,seated:()=>sitting,watching:()=>focus,musicLevel:()=>duck?0:1};
+  leaveCampus,pinned:()=>pinned,seat,toggleSeat,seatPose,stand,seated:()=>sitting,watching:()=>focus,musicLevel:()=>duck?0:1};
 })();
 if(typeof module!=='undefined')module.exports=Cinema;
 

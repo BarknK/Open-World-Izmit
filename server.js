@@ -44,7 +44,10 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
  // Share the playback timeline, never the media stream.
  let show=null,showVersion=0,changedAt=-Infinity;
  function cinemaSync(slot,data,time){
-  if(slot.pose.zone!=='campus')return {};
+  if(slot.pose.zone!=='campus'){
+   if(data.cinemaFollow!==true||data.cinemaVersion===showVersion)return {};
+   return {cinemaVersion:showVersion,show};
+  }
   const action=data.cinema;
   let cinemaAck;
   if(action&&Number.isSafeInteger(action.seq)&&action.seq>0){

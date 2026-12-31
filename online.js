@@ -2,7 +2,28 @@
 
 // Remote avatars are separate from the instanced local crowds in both scenes.
 const Online=(()=>{
- const peers=new Map(),materials=new Map();
+ const peers=new Map();
+ // Share one dynamic character batch across peers. Name tags, shadows and vehicles
+ // stay on their own roots so seating and passenger visibility remain independent.
+ const actors=new THREE.Group(),instances=new THREE.Group();
+ let rebuild=false,drawActors=null;
+ function clearInstances(){
+  instances.removeFromParent();
+  for(const mesh of instances.children)mesh.dispose();
+  instances.clear();drawActors=null;
+ }
+ function renderPeers(scene){
+  if(rebuild){
+   clearInstances();
+   if(actors.children.length){
+    actors.userData.actorRange=lowPower?112:166;
+    drawActors=batch(actors,true,instances);
+    scene.add(instances);
+   }
+   rebuild=false;
+  }
+  drawActors?.();
+ }
  const palette=[0x188c98,0xcf5834,0x805aca,0x327935,0xc08028,0x316acc,0xc34370];
  const color=id=>palette[(id-1)%palette.length];
  let mySeat=0;
@@ -181,13 +202,11 @@ const Online=(()=>{
  }
  function avatar(id,name){
   const root=new T.Group();
-  const human=person(true,null,root,root),vehicle=null;
-  for(const obj of [human.root])obj.traverse(m=>{
-   if(!m.isMesh)return;
-   const c=m.userData.tint===0x147777?color(id):m.userData.tint;
-   if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));
-   m.material=materials.get(c);
+  const human=person(true,null,actors,root),vehicle=null;
+  human.root.traverse(m=>{
+   if(m.userData.tint===0x147777)m.userData.tint=color(id);
   });
+  rebuild=true;
   const c=document.createElement('canvas');c.width=448;c.height=64;
   const ctx=c.getContext('2d');
   ctx.fillStyle='#112d39';ctx.fillRect(0,0,448,64);
@@ -203,6 +222,10 @@ const Online=(()=>{
  }
  function removePeer(p){
   hide(p);
+  if(p.human){
+   p.human.root.removeFromParent();rebuild=true;
+   if(!actors.children.length)clearInstances();
+  }
   if(p.vehicle)MotorCar.dispose(p.vehicle.root);
   p.bike?.traverse(m=>{if(m.isInstancedMesh){m.dispose();if(m.geometry.type==='TorusGeometry')m.geometry.dispose();}});
   p.tag?.material.map.dispose();
@@ -326,7 +349,9 @@ const Online=(()=>{
   for(const p of peers.values()){
    const s=p.current;
    if(!s||s.riding||(s.car&&!drive)||s.zone!==me.zone||Math.abs(me.x-s.x)>(lowPower?112:166)||Math.abs(me.z-s.z)>(lowPower?112:166)||s.floor!==me.floor||me.zone==='bus'){
-    p.root?.removeFromParent();continue;
+    p.root?.removeFromParent();
+    if(p.human)p.human.root.visible=false;
+    continue;
    }
    if(!p.root){const saved=seed;Object.assign(p,avatar(p.id,p.name));seed=saved;}
    const parent=campusActive?campusScene:scene;
@@ -537,5 +562,5 @@ const Online=(()=>{
   dialog.showModal();
   $('joinTitle').focus();
  }
- return {init,message,refresh,occupants,bubbles,leaveRegion,closeChat,canPlay:()=>typeof location==='undefined'||offline||active(),nearby,update,dots,offset,clock,traffic,transit,openChat,chatOpen,impact,active,mount,dismount,follow,riding:()=>!!ride};
+ return {init,message,refresh,occupants,bubbles,renderPeers,leaveRegion,closeChat,canPlay:()=>typeof location==='undefined'||offline||active(),nearby,update,dots,offset,clock,traffic,transit,openChat,chatOpen,impact,active,mount,dismount,follow,riding:()=>!!ride};
 })();

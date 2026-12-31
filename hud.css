@@ -205,6 +205,23 @@ body:not(.touch-ui) footer{left:57%;font-size:12px;gap:12px}
 /* The projection is anchored at pixel (0,0), never scaled with the HUD. */
 #screenProjection{position:fixed;left:0;top:0;width:1280px;height:720px;transform-origin:0 0}
 body.watching-tv #screenProjection{z-index:1}
+#cinemaPinLabel{display:flex;align-items:center;gap:10px;cursor:pointer;padding:10px 12px;border-radius:10px;background:#ffffff0d;font-weight:600}
+#cinemaPinLabel:has(:checked){background:#1e5759;color:#ffda8f}
+#cinemaPin{width:20px;height:20px;accent-color:#ffda8f;flex-shrink:0}
+#cinemaPinLabel small{display:block;font:13px "Segoe UI",sans-serif;color:#cee1e0;letter-spacing:normal;margin-top:3px}
+body.tv-pinned{--tv-width:clamp(272px,26vw,432px);--tv-top:calc(var(--top) + 168px)}
+body.touch-ui.tv-pinned{--tv-width:min(48vw,280px);--tv-top:calc(var(--top) + 2 * var(--pad))}
+#cinemaStandby{display:none}
+body.tv-pinned :is(#cinemaStandby,#screenProjection){position:fixed;z-index:5;left:auto;right:var(--right);top:var(--tv-top);width:var(--tv-width);height:auto;aspect-ratio:16/9;transform:none!important;border-radius:10px;overflow:hidden;box-shadow:0 3px 16px #0007;background:#081d28}
+body.tv-pinned #cinemaControls{top:calc(var(--tv-top) + var(--tv-width) * .5625 + 6px);bottom:auto;left:auto;right:var(--right);translate:none}
+body.tv-pinned #screenProjection[hidden]+#cinemaStandby{display:flex;align-items:center;justify-content:center;gap:5px;flex-direction:column;color:white;background:radial-gradient(ellipse at 95% 110%,#da9564 0 11%,transparent 12%),linear-gradient(155deg,#09182b,#125466);border:1px solid #ffffff38;font-size:clamp(11px,calc(var(--tv-width) * .073),20px);pointer-events:none}
+#cinemaStandby span{color:#ffda8f;font-size:.68em;letter-spacing:.14em}
+#cinemaStandby #standbyText{font-size:.82em;color:#d4f6ff;letter-spacing:normal}
+body.touch-ui.tv-pinned #screenProjection iframe{width:200%;height:200%;transform-origin:top left;transform:scale(.5)}
+@media(max-height:520px){
+ body.touch-ui.tv-pinned{--tv-width:min(34vw,42vh);--tv-top:calc(var(--top) + 2 * var(--pad))}
+ body.touch-ui.tv-pinned #cinemaControls{top:var(--tv-top);right:calc(var(--right) + var(--tv-width) + 5px)}
+}
 #screenProjection iframe{display:block;border:0;width:100%;height:100%}
 #cinemaControls{position:fixed;z-index:6;display:flex;align-items:center;justify-content:center;gap:6px;left:50%;bottom:var(--base);translate:-50% 0}
 #cinemaControls button{width:max-content;height:38px;border-radius:12px;font:600 13px "Segoe UI",sans-serif;background:#102e39e8;color:white;padding:0 13px;gap:7px}
@@ -221,7 +238,7 @@ body.watching-tv #screenProjection{z-index:1}
 body.kou:has(#cinemaControls:not([hidden])) footer{bottom:calc(var(--base) + 48px)}
 .cinemaKeys{margin:12px 0 0;line-height:2;color:#cee1e0;font-size:12px;text-align:center}
 .touch-ui .cinemaKeys{display:none}
-body.driving:not(.watching-tv) #cinemaControls{bottom:calc(var(--base) + 74px)}
+body.driving:not(.watching-tv,.tv-pinned) #cinemaControls{bottom:calc(var(--base) + 74px)}
 body.watching-tv>:not(#view,#screenProjection,#cinemaControls,#netMessage,dialog,script,audio){display:none!important}
 body.watching-tv #view{cursor:default}
 #cinemaDialog{width:min(412px,94vw);overflow-y:auto}

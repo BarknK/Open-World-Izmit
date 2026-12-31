@@ -9,7 +9,7 @@ const HUD=(()=>{
  };
  const prefs={quality:'high',shadows:true,distance:100,sensitivity:100,hudSize:100,opacity:100,showFps:false};
  const key='izmit.hud.2';
- let frames=0,since=0,lockFailed=false,fullFallback=false;
+ let frames=0,since=0,fullFallback=false;
  const blocked=()=>Cinema.watching()||Regions.busy()||Online.chatOpen()||!!document.querySelector('dialog[open]');
  function density(w,h){
   const cap=lowPower?Math.sqrt(950000/(w*h)):Math.min(1.6,1850/w);
@@ -45,6 +45,7 @@ const HUD=(()=>{
    const hidden=m.position.distanceToSquared(pos)>(range*detail/100)**2;
    m.visible=!hidden;m.userData.lodHidden=hidden;
   }
+  Online.renderPeers(root);
   renderer.render(root,camera);
   Online.bubbles();
  }
@@ -84,12 +85,9 @@ const HUD=(()=>{
  }
  function pauseInput(){resetMovementInput();unlock();}
  function lock(){
-  if(!view.requestPointerLock||lockFailed)return false;
-  if(document.pointerLockElement===view)return true;
-  try{
-   view.requestPointerLock()?.catch(e=>{lockFailed=e.name==='NotSupportedError'||e.name==='SecurityError';});
-   return true;
-  }catch{lockFailed=true;return false;}
+  if(!view.requestPointerLock||document.pointerLockElement===view)return;
+  // A rejection can be temporary (e.g. after Escape). Retry on the next user gesture.
+  try{view.requestPointerLock()?.catch(()=>{});}catch{}
  }
  function look(dx,dy){
   const k=prefs.sensitivity/100;
@@ -174,11 +172,15 @@ const HUD=(()=>{
    $('joinForm').addEventListener('submit',startFull,{once:true});
   }
   document.addEventListener('pointerlockchange',()=>{
-   if(document.pointerLockElement!==view)resetMovementInput();
+   if(document.pointerLockElement!==view){mouseLook=null;resetMovementInput();}
    else if(blocked())unlock();
   });
   document.addEventListener('mousemove',e=>{
    if(document.pointerLockElement===view&&!blocked())look(e.movementX,e.movementY);
+  });
+  // When native lock is unavailable, keep tracking across non-interactive HUD gaps.
+  document.addEventListener('pointermove',e=>{
+   if(mouseLook&&e.pointerType==='mouse'&&e.target!==view)view.onpointermove(e);
   });
   window.addEventListener('blur',unlock);
   $('campusPlan').addEventListener('close',()=>$('travel').setAttribute('aria-expanded',String($('places').open)));

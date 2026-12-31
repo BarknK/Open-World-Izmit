@@ -36,6 +36,10 @@ test('Cinema sync is regional, idempotent and temporary, with shared time for la
  const a=await sync({name:'A',cinema});
  assert.equal(a.show.video,cinema.video);assert.equal(a.show.name,'A');
  assert.equal(a.show.at,0);
+ const follow={token:city.token,pose:{...pose,zone:'city'},cinemaFollow:true};
+ const remote=await sync({...follow,cinema:{video:'',seq:2}});
+ assert.deepEqual(remote.show,a.show);assert.equal(remote.cinemaAck,undefined);
+ assert.equal((await sync({...follow,cinemaVersion:a.cinemaVersion})).show,undefined);
  time+=1000;
  const again=await sync({token:a.token,cinema,cinemaVersion:a.cinemaVersion});
  assert.equal(again.show,undefined);assert.deepEqual(again.cinemaAck,a.cinemaAck);
@@ -67,5 +71,6 @@ test('Cinema sync is regional, idempotent and temporary, with shared time for la
  assert.equal(watching.show.offset+watching.clock-watching.show.at,33.45);
  const stop=await sync({token:a.token,cinema:{video:'',seq:6}});
  assert.equal(stop.show,null);
+ assert.equal((await sync({...follow,cinemaVersion:a.cinemaVersion})).show,null);
  assert.equal((await sync({token:b.token,cinemaVersion:a.cinemaVersion})).show,null);
 });

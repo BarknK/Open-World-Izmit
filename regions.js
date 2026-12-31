@@ -111,7 +111,7 @@ const Regions=(()=>{
     campusMove(byBus?Umuttepe.last:Umuttepe.stop);
    },
    leave(){
-    Cinema.reset();
+    Cinema.leaveCampus();
     campusScene.userData.drive.reset();
     dispose(campusScene);
     Umuttepe.dispose();
