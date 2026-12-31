@@ -20,7 +20,7 @@ body>:is(#map,#boost,#run){transform-origin:bottom right}
 body :is(#stick,#worldChat){transform-origin:bottom left}
 body>:is(footer,#speed,#action,#drivingGuide){transform-origin:left bottom}
 #worldChat{position:fixed;left:var(--edge);bottom:var(--base);width:min(346px,36vw);border-radius:13px;background:var(--chat-bg);z-index:3;overflow:hidden}
-#worldChatLog{line-height:1.48;font-size:14px;max-height:min(17.76em,42dvh);overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;touch-action:pan-y;user-select:text;text-shadow:0 1px 3px #05212a;scrollbar-width:thin}
+#worldChatLog{line-height:1.48;font-size:14px;max-height:min(22.2em,46dvh);overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;touch-action:pan-y;user-select:text;text-shadow:0 1px 3px #05212a;scrollbar-width:thin}
 #worldChatLog:not(:empty){margin:9px 0 3px;padding:0 12px}
 #worldChatLog p{margin:0}
 #worldChatLog strong{color:#ffda8f;margin-right:4px}
@@ -229,12 +229,12 @@ body:not(.touch-ui) footer{left:57%;font-size:12px;gap:12px}
 .touch-ui #worldChatToggle{position:absolute;inset:0;height:100%;padding:0 5px}
 .touch-ui #worldChatToggle svg{width:15px;flex:none}
 .touch-ui #worldChatToggle span{display:none}
-.touch-ui #worldChatLog{font-size:10.5px;line-height:1.2;max-height:4.8em}
+.touch-ui #worldChatLog{font-size:10.5px;line-height:1.2;max-height:7.2em}
 .touch-ui #worldChatLog:not(:empty){padding:0 6px;margin:5px 0}
 .touch-ui:not(.typing) #worldChatLog:not(:empty){padding-right:23px}
 .touch-ui #worldChatLog strong{margin-right:1px}
 .touch-ui.typing #worldChat{bottom:calc(var(--keyboard,0px) + var(--base));width:min(326px,100vw - var(--edge) - var(--right));scale:1}
-.touch-ui.typing #worldChatLog{max-height:min(27dvh,calc(var(--visible-h) - 74px),135px);font-size:12px;line-height:1.25}
+.touch-ui.typing #worldChatLog{max-height:min(31dvh,calc(var(--visible-h) - 74px),165px);font-size:12px;line-height:1.25}
 .touch-ui #worldChatForm{padding:3px;gap:3px}
 .touch-ui #worldChatForm input{padding:5px 7px}
 .touch-ui #worldChatForm button{height:36px;padding:0 8px;font-size:12px}
@@ -245,7 +245,7 @@ body:not(.touch-ui) footer{left:57%;font-size:12px;gap:12px}
 .touch-ui #kouList{height:clamp(76px,20dvh,230px)}
 .touch-ui .bubbleStack{font-size:12px}
 @media(max-height:480px){
- .touch-ui:not(.typing) #worldChatLog{max-height:3.6em}
+ .touch-ui:not(.typing) #worldChatLog{max-height:4.8em}
  .touch-ui{--thumb-y:calc(var(--base) + 16dvh)}
  .touch-ui #journeyPanel{bottom:var(--base)!important}
  .touch-ui .kouGrid{display:grid;grid-template-columns:1fr 1fr}
@@ -315,4 +315,28 @@ body.watching-tv #view{cursor:default}
 @media(max-width:520px){
  .touch-ui #cinemaDialog{padding:14px}
 }
-
+/* Helicopter instruments, thumb controls and region selector */
+#airToggle,#airPanel,#airGuide,#airKeys{position:fixed;z-index:3;color:white;opacity:var(--alpha)}
+#airPanel,#airGuide,#airKeys,body:is(.typing,.travelling,.driving,.riding,.watching-tv) #airToggle,
+body.flying :is(#drive,#ride,#action,#run,#boost,#socialBar,footer),body.flying.airGuest :is(#stick,#stickZone){display:none!important}
+#airToggle,#airPanel button,#airKeys button{color:#ffe1a0;background:#102e39db;border:1px solid #fff3;border-radius:14px;min-height:39px;width:auto;padding:7px 14px;touch-action:none;font-weight:700}
+#airToggle{top:calc(24px + 157px * var(--ui));right:var(--right,24px)}
+body:not(.kou,.seka-drive) #airToggle,body.flying #airToggle{top:calc(24px + 98px * var(--ui))}
+body.flying:not(.typing) #airPanel,body.flying:not(.typing,.touch-ui,.airGuest) #airGuide{display:flex!important}
+#airPanel,#airGuide{left:50%;transform:translateX(-50%);align-items:center;gap:6px;white-space:nowrap}
+#airPanel{top:var(--top,24px);font-weight:700}
+#airStats,#airGuide{padding:10px 14px;font-size:14px;border-radius:14px;background:#102e39d9}
+#airGuide{bottom:24px;width:min(660px,calc(100vw - 530px));min-width:206px;font-size:12px;line-height:1.5;text-align:center;white-space:normal;pointer-events:none}
+@media(max-width:1050px){#airGuide{left:calc(50% + 52px);width:calc(100vw - 548px)}}
+#airMenu:not([hidden]){position:absolute;top:calc(100% + 5px);right:0;display:grid;gap:4px;padding:6px;border-radius:16px;background:#122e39eb}
+#airMenu button:not([hidden]):hover,#airKeys button[data-held]{background:#ffc467;color:#112e39}
+body.touch-ui #airToggle{top:calc(var(--top) + var(--pad) + 40px);right:var(--right);padding:6px 9px;min-height:33px;font-size:12px;border-radius:10px}
+.touch-ui #airPanel{top:auto;bottom:var(--base)}
+.touch-ui #airMenu:not([hidden]){top:auto;bottom:calc(100% + 5px)}
+.touch-ui #airStats,.touch-ui #airPanel button{font-size:12px;padding:6px 9px;min-height:34px}
+.touch-ui.flying:not(.typing,.airGuest) #airKeys{display:grid!important;right:var(--right);bottom:max(54px,var(--thumb-y));gap:5px;grid-template-columns:repeat(3,44px)}
+#airKeys button{width:44px;height:44px;padding:0;border-radius:50%;font-size:22px;background:var(--chat-bg)}
+#airKeys #airFast{font-size:13px}
+#airUp{grid-column:2}
+.touch-ui.flying #fps{display:none}
+@media(max-height:480px){.touch-ui.flying:not(.typing,.airGuest) #airKeys{bottom:46px}}

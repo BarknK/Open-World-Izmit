@@ -623,7 +623,7 @@ class CampusAnimal {
   if(!online){if(Umuttepe.allowed(x,z)){p.x=x;p.z=z;}else this.angle+=pi*.63;}
   root.rotation.y=this.angle;
   this.flight=Math.max(0,(this.flight||0)-dt);
-  if(close&&type==='bird')this.flight=1.28;
+  if(type==='bird'&&(close||Flight.wash(p.x,p.z)))this.flight=1.28;
   p.y=Umuttepe.alt(p.x,p.z)+.042;
   this.shadow.position.set(p.x,p.y+.009,p.z);
   this.body.position.y=T.MathUtils.damp(this.body.position.y,this.flight>0?1.4:0,5,dt);

@@ -253,3 +253,47 @@ test('SEKA bike status is visible to peers and clears on dismount or car entry',
  const driving=await sync({token:b.token,pose});
  assert(driving.players.some(p=>p.car&&!p.bike));
 });
+
+test('Helicopter seats are exclusive, validated and follow the pilot across regions',async t=>{
+ const server=createServer();
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ t.after(()=>server.close());
+ const url='http://127.0.0.1:'+server.address().port+'/api/sync';
+ const pose={zone:'city',x:0,y:0,z:0,angle:0,floor:-1,car:false};
+ const sync=async data=>{
+  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pose,...data})});
+  assert.equal(res.status,200);return res.json();
+ };
+ const air={...pose,air:true,landed:true,tilt:0,bank:0,rpm:1,speed:0};
+ const pilot=await sync({pose:air}),airRide=pilot.uid;
+ assert(!(await sync({airRide,pose:{...pose,x:9}})).flight);
+ const guests=[];
+ for(let seat=1;seat<=3;seat++){
+  const g=await sync({airRide});
+  assert.deepEqual(g.flight,{pilot:airRide,seat,zone:'city'});guests.push(g.token);
+ }
+ assert(!(await sync({airRide})).flight);
+ const sky={...air,landed:false,zone:'seka',y:48,x:342,z:823,angle:.4,bank:.18,speed:33};
+ await sync({token:pilot.token,pose:sky});
+ for(const token of guests){
+  const g=await sync({token});
+  assert.equal(g.flight.zone,'seka');
+  assert(g.players.some(p=>p.uid===airRide&&p.air&&p.bank===.18));
+ }
+ const all=await sync({token:pilot.token,pose:sky});
+ assert.equal(all.players.filter(p=>p.pilot===airRide).length,3);
+ await sync({token:pilot.token,pose:{...sky,landed:true,speed:0,y:0}});
+ assert(!(await sync({token:guests[1],pose:{...pose,zone:'seka'}})).flight);
+ await sync({token:pilot.token,pose:{...pose,zone:'seka'}});
+ assert(!(await sync({token:guests[0],airRide})).flight);
+ const second=await sync({pose:air});
+ const a=await sync({airRide:second.uid}),b=await sync({airRide:second.uid});
+ await sync({token:second.token,pose:{...air,y:22,landed:false}});
+ for(const token of [a.token,b.token])await sync({token,airRide:second.uid});
+ const bye=await fetch(url.replace('sync','leave'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:second.token})});
+ assert(bye.ok);
+ const rescue=await sync({token:a.token,airRide:second.uid});
+ assert(!rescue.flight&&rescue.players.some(p=>p.uid===a.uid&&p.air&&p.rescue===1));
+ const followed=await sync({token:b.token,airRide:second.uid});
+ assert.equal(followed.flight.pilot,a.uid);
+});

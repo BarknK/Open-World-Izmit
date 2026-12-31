@@ -26,6 +26,15 @@ const Online=(()=>{
  }
  const palette=[0x188c98,0xcf5834,0x805aca,0x327935,0xc08028,0x316acc,0xc34370];
  const color=id=>palette[(id-1)%palette.length];
+ // Lighter variants of the roster colors for the translucent chat panel.
+ const chatColors=['#60eee2','#ff987d','#d1afff','#8beb91','#ffbf58','#87c6ff','#ff98ce',
+                   '#c4ed70','#ffa65e','#a8acff','#70f5b5','#fff384','#62dcff','#ff8799'];
+ function chatName(entry){
+  const label=document.createElement('strong');
+  label.textContent=entry.name;
+  label.style.color=chatColors[(entry.sender-1)%chatColors.length];
+  return label;
+ }
  let mySeat=0;
  let session=null,notice,rideButton,ride=null,wanted=null,snapshot=null;
  let startGame,gameStarted=false,offline=false,rosterKey='';
@@ -105,14 +114,19 @@ const Online=(()=>{
    const line=document.createElement('p'),author=document.createElement('strong');
    author.textContent='Sistem';
    const content=document.createElement('span');
-   content.textContent='  '+entry.text;
-   line.append(author,content);log.append(line);
+   if(entry.name&&entry.sender){
+    content.textContent=entry.text.slice(entry.name.length);
+    line.append(author,'  ',chatName(entry),content);
+   }else{
+    content.textContent='  '+entry.text;
+    line.append(author,content);
+   }
+   log.append(line);
   }
   for(const entry of data.chat||[]){
    if(entry.id<=chatSince)continue;
    chatSince=entry.id;
-   const line=document.createElement('p'),author=document.createElement('strong');
-   author.textContent=entry.name;
+   const line=document.createElement('p'),author=chatName(entry);
    const content=document.createElement('span');
    content.textContent='  '+entry.text;
    line.append(author,content);log.append(line);
@@ -152,7 +166,7 @@ const Online=(()=>{
   if(data.hits?.length)activeDrive()?.receive(data.hits);
  }
  function candidate(){
-  if(Cinema.seated()||scene?.userData.explore?.riding||scene?.userData.explore?.indoor(pos)||!active()||journey||ride||wanted||!activeDrive()||activeDrive().driving||!World.driveArea(local()))return;
+  if(Flight.active()||Cinema.seated()||scene?.userData.explore?.riding||scene?.userData.explore?.indoor(pos)||!active()||journey||ride||wanted||!activeDrive()||activeDrive().driving||!World.driveArea(local()))return;
   return nearby().filter(p=>p.car&&Math.abs(p.y-pos.y)<2&&Math.abs(p.speed)<1.5&&Math.hypot(p.x-pos.x,p.z-pos.z)<4.7)
    .sort((a,b)=>Math.hypot(a.x-pos.x,a.z-pos.z)-Math.hypot(b.x-pos.x,b.z-pos.z))[0];
  }
@@ -198,7 +212,7 @@ const Online=(()=>{
   const car=!!drive?.driving;
   const a=car?drive.heading:player.root.rotation.y;
   return {zone:Regions.current(),floor:floorIndex,dance:Social.dance(),sitting:Cinema.seated()||undefined,bike:scene?.userData.explore?.riding||undefined,
-   steer:car?drive.steer:0,brake:car&&drive.braking,speed:car?drive.speed:0,x:pos.x,y:pos.y,z:pos.z,angle:Math.atan2(Math.sin(a),Math.cos(a)),car};
+   steer:car?drive.steer:0,brake:car&&drive.braking,speed:car?drive.speed:0,x:pos.x,y:pos.y,z:pos.z,angle:Math.atan2(Math.sin(a),Math.cos(a)),car,...Flight.pose()};
  }
  function avatar(id,name){
   const root=new T.Group();
@@ -265,11 +279,12 @@ const Online=(()=>{
    }
    current.current=state;
   }
+  Flight.sync(data,peers,color);
   // Rebuild collision candidates once per network delta, not per physics substep.
   neighbours.length=0;
   const drive=activeDrive(),area=World.driveArea(local());
   if(area)for(const {current} of peers.values()){
-   if(current&&World.driveArea(current)===area)neighbours.push(current);
+   if(current&&!current.air&&!current.pilot&&World.driveArea(current)===area)neighbours.push(current);
   }
   if(wanted&&data.ride===wanted&&area&&drive&&!drive.driving){
    mySeat=data.seat||1;
@@ -352,7 +367,7 @@ const Online=(()=>{
   const stamp=clock(),sampleAt=stamp-carDelay,drive=activeDrive();
   for(const p of peers.values()){
    const s=p.current;
-   if(!s||s.riding||(s.car&&!drive)||s.zone!==me.zone||Math.abs(me.x-s.x)>(lowPower?112:166)||Math.abs(me.z-s.z)>(lowPower?112:166)||s.floor!==me.floor||me.zone==='bus'){
+   if(!s||s.riding||s.air||s.pilot||(s.car&&!drive)||s.zone!==me.zone||Math.abs(me.x-s.x)>(lowPower?112:166)||Math.abs(me.z-s.z)>(lowPower?112:166)||s.floor!==me.floor||me.zone==='bus'){
     p.root?.removeFromParent();
     if(p.human)p.human.root.visible=false;
     continue;
@@ -398,6 +413,7 @@ const Online=(()=>{
   }
  }
  function dots(c,x,z,scale,rotation=0,radius=126){
+  Flight.dots(c,x,z,scale,rotation,radius);
   if(!active())return;
   const me=local();
   const cosine=Math.cos(rotation),sine=Math.sin(rotation);
@@ -451,7 +467,7 @@ const Online=(()=>{
   rideButton.hidden=true;
  }
  function disconnect(){
-  Voice.disconnect();Cinema.reset();Social.reset();
+  Flight.disconnect();Voice.disconnect();Cinema.reset();Social.reset();
   dismount();cabins.clear();neighbours.length=0;snapshot=null;clockOffset=null;queued.clear();transitSamples.length=0;rideButton.hidden=true;
   clearChat();$('worldChat').hidden=true;$('playerRoster').hidden=true;rosterKey='';
   closeChat();$('rosterToggle').setAttribute('aria-expanded','false');
@@ -477,7 +493,7 @@ const Online=(()=>{
    if(chat)s.chatAfter=start+675;
    const pose=local(),same=s.ack&&s.lastPose&&Object.keys(pose).every(k=>pose[k]===s.lastPose[k]);
    const response=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({delta:true,ack:s.ack,token:s.token,name:s.token?undefined:playerName,pose:same?undefined:pose,ride:wanted||undefined,hits:hits.length?hits:undefined,chatSince,presenceSince,chat,tomato:Social.action(),...Cinema.request()}),signal:AbortSignal.timeout(5000)});
+    body:JSON.stringify({delta:true,ack:s.ack,token:s.token,name:s.token?undefined:playerName,pose:same?undefined:pose,ride:wanted||undefined,airRide:Flight.request(),hits:hits.length?hits:undefined,chatSince,presenceSince,chat,tomato:Social.action(),...Cinema.request()}),signal:AbortSignal.timeout(5000)});
    if(session!==s){if(response.ok)release((await response.json()).token);return;}
    if(response.status===409){
     const status=await response.json();if(session!==s)return;
@@ -487,7 +503,7 @@ const Online=(()=>{
     return;
    }
    if(response.status===401){
-    s.token=null;s.id=null;Cinema.reset();leaveRegion();clearChat();
+    s.token=null;s.id=null;Flight.disconnect();Cinema.reset();leaveRegion();clearChat();
     waitForConnection('Oturum yenileniyor…');
    }
    else{
@@ -571,5 +587,5 @@ const Online=(()=>{
   dialog.showModal();
   $('joinTitle').focus();
  }
- return {init,message,refresh,targets,occupants,bubbles,renderPeers,leaveRegion,closeChat,canPlay:()=>typeof location==='undefined'||offline||active(),nearby,update,dots,offset,clock,traffic,transit,openChat,chatOpen,impact,active,mount,dismount,follow,riding:()=>!!ride};
+ return {init,message,refresh,targets,occupants,bubbles,renderPeers,leaveRegion,closeChat,canPlay:()=>typeof location==='undefined'||offline||active(),nearby,update,dots,offset,clock,traffic,transit,openChat,chatOpen,impact,active,mount,dismount,follow,riding:()=>!!ride,boarding:()=>!!wanted};
 })();

@@ -4,6 +4,25 @@
 
 Çevrim içi oyun için sunucunun adresini açıp oyuncu adını gir. Sohbet, ortak sinema yayını ve başka oyuncuların araçlarına binme sunucu bağlantısı gerektirir.
 
+## Helikopter
+
+Üç bölgede de açık alandayken **H** ile helikopter çağır. Yerdeki bir helikoptere 6 metreden yakınsan aynı tuş seni boş yolcu koltuğuna alır. Bir pilot ve üç yolcu birlikte uçabilir. Motorun hızlanması yaklaşık bir saniye sürer.
+
+| Tuş | İşlev |
+| --- | --- |
+| W / S, A / D | İleri ve geri uçuş, yana kayma |
+| Q / E | Sola ve sağa dönüş |
+| Boşluk | Yüksel |
+| X veya Ctrl | Alçal |
+| Shift | Hızlan |
+| C ve fare | Kokpit veya dış kamera, etrafa bakış |
+| L | Rota seçimi. 10 metre yükseldikten sonra 1 İzmit, 2 SEKA, 3 Umuttepe |
+| H | İnişten sonra araçtan ayrıl |
+
+Mobilde soldaki hareket alanını ve sağdaki uçuş tuşlarını kullan. Rota menüsü ve kamera düğmesi dokunmatiktir. Bölge değişiminde pilot ile yolcular birlikte hedef pistin 24 metre üzerinde başlar. Pilotun bağlantısı kesilirse otomatik iniş devreye girer. Çatıya indikten sonra H ile araçtan ayrılırsan karakter yakınlardaki yürünebilir zemine geçer.
+
+Harita verisinin bittiği yerde sade zemin devam eder. Yaya ve araçlar boş raylardan geçebilir. Binalar, kampüsün fiziksel duvarları, vagonlar ve kıyıdaki su sınırı korunur. Helikopterle deniz üzerinden uçabilirsin.
+
 ## Domates ve dans
 
 Yürüyerek gezerken **X** ile kameranın baktığı yöne domates at. Yaklaşık 18 metre içindeki oyunculara nişan yardımı var. İsabet anında küçük bir sıçrama efekti çıkar. Domatesler hasar vermez. **Z** ile dans menüsünü açıp 1–5 ile Horon, Zeybek, Robot, Disko veya Shuffle seç. Yürümeye başlayınca, **Z** tuşuna tekrar basınca ya da 10 saniye geçince dans biter. Mobilde Koş düğmesinin üstündeki domates ve dans simgelerini kullan.

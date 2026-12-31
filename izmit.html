@@ -281,6 +281,24 @@ body.driving footer{display:none}
  <div id="worldChatStatus" role="status"></div>
 </aside>
 </div>
+<button type="button" id="airToggle" class="glass" title="Helikopter çağır veya yakındaki helikoptere bin">H · Helikopter</button>
+<div id="airPanel">
+ <div id="airStats" class="glass" role="status">Pilot</div>
+ <button type="button" id="airRoute" class="glass">L · Rota</button>
+ <div id="airMenu" class="glass" hidden>
+  <button id="air_city">1 · İzmit Çarşı</button>
+  <button id="air_seka">2 · Sekapark</button>
+  <button id="air_campus">3 · Umuttepe</button>
+ </div>
+</div>
+<div id="airGuide" class="glass">WASD · Hareket　 Q / E · Dön　 Boşluk / X veya Ctrl · Yüksel / Alçal　 Shift · Hızlan　 C · Kamera　 H · İn</div>
+<div id="airKeys">
+ <button id="airLeft" aria-label="Sola dön">↶</button>
+ <button id="airFast">Hız</button>
+ <button id="airRight" aria-label="Sağa dön">↷</button>
+ <button id="airUp" aria-label="Yüksel">▲</button>
+ <button id="airDown" aria-label="Alçal">▼</button>
+</div>
 <button id="ride" hidden>G · Yolcu ol</button>
 <button id="drive" title="W/S gaz ve geri vites, A/D direksiyon, Boşluk el freni ve drift, Shift hızlan">V  ·  Araca bin</button>
 <output id="speed" class="glass">0 km/sa</output>
@@ -401,6 +419,9 @@ body.driving footer{display:none}
 <script src="voice-codec.js"></script>
 <script src="voice.js"></script>
 <script src="social.js"></script>
+<script src="rotorcraft.js"></script>
+<script src="airfield.js"></script>
+<script src="helicopter.js"></script>
 <script src="online.js"></script>
 <script src="hud.js"></script>
 <script src="regions.js"></script>

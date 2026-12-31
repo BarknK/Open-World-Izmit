@@ -92,7 +92,7 @@ const HUD=(()=>{
  function look(dx,dy){
   const k=prefs.sensitivity/100;
   yaw-=dx*.003*k;
-  pitch=clamp(pitch+dy*.0026*k,firstPerson?-.98:campusActive?-.94:-.18,1.03);
+  pitch=clamp(pitch+dy*.0026*k,Flight.active()?-.98:firstPerson?-.98:campusActive?-.94:-.18,1.03);
  }
  const nativeFull=()=>document.fullscreenElement||document.webkitFullscreenElement;
  function viewport(){

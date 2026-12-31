@@ -430,13 +430,19 @@ const SekaTransit=(()=>{
     for(let i=0;i<parts.length;i++)heavy.place(parts[i],d+(2-i)*13/scale,0,1,6,.065);
    }
   }
-  function carAt(x,z){
-   if(crossingAt(east(z),south(x))){
-    for(const tram of trams)for(const part of tram.parts){
+  function railAt(x,z,r=.28){
+   for(const list of [trams,trains]){
+    const length=list===trams?7:13,width=list===trams?2.2:2.6;
+    for(const vehicle of list)for(const part of vehicle.parts){
      const p=part.position;
-     if(Math.abs(p.z-z)<4.6&&World.touchesCircle(World.box(p.x,p.z,2.2,7,part.rotation.y),x,z,.28))return true;
+     if(Math.abs(p.z-z)<length/2+r+1&&Math.abs(p.x-x)<length/2+r+1&&
+        World.touchesCircle(World.box(p.x,p.z,width,length,part.rotation.y),x,z,r))return true;
     }
    }
+   return false;
+  }
+  function carAt(x,z){
+   if(railAt(x,z))return true;
    for(const {root} of cars){
     const p=root.position;
     if(Math.abs(p.x-x)<2.7&&Math.abs(p.z-z)<2.7&&World.touchesCircle(World.carBox(p.x,p.z,root.rotation.y),x,z,.27))return true;
@@ -444,7 +450,7 @@ const SekaTransit=(()=>{
    return false;
   }
   update(0);
-  return {cars,trains,trams,parked,update,carAt,...crossing()};
+  return {cars,trains,trams,parked,update,carAt,railAt,...crossing()};
  }
  return {paint,reserved,tracks,crossingAt,build,bridges,stations,stopZ:x=>at(tram,x)};
 })();

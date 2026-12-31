@@ -843,6 +843,7 @@ function environmentTarget(){return !journey&&!bus33.boarded&&floorIndex<0?Envir
 function environmentHint(){if(!$('action').hidden)return;const o=environmentTarget();if(o){$('action').hidden=false;$('action').textContent='R · '+o.name;}}
 function openEnvironment(o){HUD.pauseInput();$('environmentTitle').textContent=o.name;$('environmentBody').textContent=o.body;$('environmentClose').textContent=o.type==='bench'?'Kalk':'Kapat';$('environmentDialog').showModal();}
 function cityInteract(){
+  if(Flight.active())return;
   if(Regions.current()==='seka'&&!journey&&!Regions.busy()&&!HUD.blocked()&&!activeDrive()?.driving&&!Online.riding()&&scene.userData.explore.hint(pos)){
     yaw=scene.userData.explore.use(pos);pitch=.1;player.root.rotation.y=pi+yaw;
     resetMovementInput();return;
@@ -917,11 +918,12 @@ function animateStreet(dt,t) {
     const p=b.bird.position;
     if(Online.active()){
      const phase=t*.64+i*1.815;
-     b.escape=Math.sin(phase)>.79?1:0;
-     p.set(b.home.x+.92*Math.sin(phase),Math.max(0,Math.sin(phase)-.79)*6,b.home.z+Math.cos(phase));
+     const wash=Flight.wash(p.x,p.z);
+     b.escape=wash||Math.sin(phase)>.79?1:0;
+     p.set(b.home.x+.92*Math.sin(phase),Math.max(wash?1.6:0,Math.sin(phase)-.79)*6,b.home.z+Math.cos(phase));
      b.bird.rotation.y=phase+pi/2;
     }else{
-    if(!b.escape && p.distanceTo(pos)<2.55) {
+    if(!b.escape && (p.distanceTo(pos)<2.55||Flight.wash(p.x,p.z))) {
       b.escape=2.4;
       b.bird.rotation.y=Math.atan2(p.x-pos.x,p.z-pos.z);
     }
@@ -945,6 +947,7 @@ const cameraPointers=new Map();
 let mouseLook=null;
 const activeDrive=()=>(campusActive?campusScene:scene)?.userData.drive;
 function toggleDrive(){
+  if(Flight.active())return;
   if(journey||HUD.blocked()||Cinema.seated())return;
   activeDrive()?.toggle();
 }
@@ -1009,6 +1012,7 @@ async function showCampusTab(){
   }
 }
 function travelTo(zone,arrive){
+  if(Flight.active()){showPlaces(false);Online.message("Uçuşta bölge seçmek için Rota’yı kullan.");return;}
   if(journey||Regions.busy())return;
   showPlaces(false);
   leaveVehicle();
@@ -1066,6 +1070,7 @@ $('music').onclick=()=>{
   else song.pause();
 };
 function toggleCamera(){
+  if(Flight.active()){Flight.toggleCamera();return;}
   if(activeDrive()?.driving||Online.riding()){
     activeDrive()?.toggleCamera();return;
   }
@@ -1079,7 +1084,7 @@ function toggleCamera(){
 }
 $('touchCamera').onclick=toggleCamera;
 window.addEventListener('keydown',e=>{
-  if(!Online.canPlay()||Regions.busy()||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(!Online.canPlay()||Regions.busy()||e.isComposing||(e.ctrlKey&&!Flight.active())||e.metaKey||e.altKey)return;
   if(Online.chatOpen()){
     if(e.code==='Escape'){e.preventDefault();Online.closeChat();}
     else if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target===$('worldChatText')){
@@ -1134,6 +1139,7 @@ window.addEventListener('keydown',e=>{
     if(journey?.tram&&journey.arrived&&!e.repeat&&e.code==='KeyR')finishTransit();
     return;
   }
+  if(Flight.key(e))return;
   if(campusActive&&(/^Digit[1-9]$/.test(e.code)||e.code==='KeyL'))return;
   if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();
   keys.add(e.code);
@@ -1268,7 +1274,7 @@ function resetMovementInput(){
   keys.clear();
   for(const id of cameraPointers.keys())if(view.hasPointerCapture(id))view.releasePointerCapture(id);
   cameraPointers.clear();
-  releaseStick();releaseRun();releaseBoost();
+  releaseStick();releaseRun();releaseBoost();Flight.release();
 }
 window.addEventListener('blur',resetMovementInput);
 touchLayout?.addEventListener('change',()=>{resetMovementInput();resize();});
@@ -1280,11 +1286,8 @@ function walkable(x,z,radius=.27) {
     if(!Sekapark.land(x,z))return false;
     return !(obstacleCells.get(cellAt(x,z))??[]).some(b=>Math.abs(x-b.x)<b.w+radius&&Math.abs(z-b.z)<b.d+radius);
   }
-  if(x< -9.48 || z< -704 || z>(x<38?18:57)) return false;
-  if(z< -188 && x>(z< -669?49:15.9))return false;
-  if(x>65 && x<118 && Math.abs(z-bridgeZ)>2.08) return false;
+  if(!Number.isFinite(x+z))return false;
   if(x>150.25 && (Math.abs(z-pierZ)>3.58 || x>176.45)) return false;
-  if(x>46.38 && x<53.62 && !tramCrossings.some(c=>Math.abs(c-z)<2.35)) return false;
   for(const b of obstacleCells.get(cellAt(x,z))??[]) {
     if(Math.abs(x-b.x)<b.w+.27 && Math.abs(z-b.z)<b.d+.27) return false;
   }
@@ -1355,7 +1358,7 @@ function control(dt,t) {
     let distance=zoom;
     for(let d=.25;d<zoom;d+=.17) {
       const x=pos.x+orbit.x*d, z=pos.z+orbit.z*d;
-      if(room?!room.cameraClear(x,z,target.y+orbit.y*d):campusActive?(!Umuttepe.allowed(x,z,true)||Umuttepe.alt(x,z)+.22>target.y+orbit.y*d):x< -9.49||trams?.some(tram=>insideTram(tram,x,z))||
+      if(room?!room.cameraClear(x,z,target.y+orbit.y*d):campusActive?(!Umuttepe.allowed(x,z,true)||Umuttepe.alt(x,z)+.22>target.y+orbit.y*d):trams?.some(tram=>insideTram(tram,x,z))||
         obstacleCells.get(cellAt(x,z))?.some(b=>b.h>target.y+look.y*d && Math.abs(x-b.x)<b.w+.08 && Math.abs(z-b.z)<b.d+.08)){
         distance=Math.max(.27,d-.16);break;
       }
@@ -1489,6 +1492,7 @@ function campusAvatar(active){
  (active?campusScene:scene).add(player.shadow);
 }
 function campusMove(b){
+ if(Flight.active()&&!Flight.moving())return;
  if(!campusActive||journey||!Umuttepe.allowed(...b.go))return;
  leaveVehicle();
  let [x,z]=b.go;
@@ -1581,10 +1585,15 @@ function render(now){
     transport.update(worldTime);
     drive.button.style.visibility=!drive.driving&&!Online.riding()&&(scene.userData.explore.indoor(pos)||scene.userData.explore.riding||transport.on(pos))?'hidden':'';
   }
-  if(Online.riding())Online.follow(dt);
+  if(Flight.active()){
+    if(Flight.step(dt,paused)){requestAnimationFrame(render);return;}
+  }
+  else if(Online.riding())Online.follow(dt);
   else if(!paused&&!bus33.boarded){
     if(drive?.driving)drive.step(dt);else control(dt,time);
   }
+  if(Regions.busy()){requestAnimationFrame(render);return;}
+  Flight.update(dt,worldTime);
   Social.frame(worldTime);
   if(campusActive){
     drive.button.style.visibility=!drive.driving&&!Online.riding()&&(Cinema.seated()||Umuttepe.bridge.on(pos))?'hidden':'';
@@ -1636,5 +1645,6 @@ HUD.init();
 Cinema.init();
 Voice.init();
 Social.init();
+Flight.init();
 Online.init(()=>{last=performance.now();render(last);});
 

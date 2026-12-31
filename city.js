@@ -39,6 +39,7 @@ function createCity(){
   for(let j=0;j<24;j++){
     const h=rand(13,28);
     const x=-rand(28,35),z=27-j*10;
+    block(x,z,12,10,h);
     box(town,pick(facades),x,h/2,z,12,h,10);
     distantFront(group(town,x+6,0,z,pi/2),10,h,j);
   }
@@ -83,6 +84,7 @@ function createCity(){
   for(const z of [42]){
     for(let i=-4;i<=4;i++){
       const h=rand(10,23);
+      block(i*8,z,8.2,10,h);
       box(town,pick(facades),i*8,h/2,z,8.2,h,10);
       distantFront(group(town,i*8,0,z-Math.sign(z)*5,z<0?0:pi),8,h,i+4);
     }

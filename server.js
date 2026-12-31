@@ -19,7 +19,14 @@ function state(p){
  if(!p||!World.zones.includes(p.zone)||typeof p.car!=='boolean'||
     !Number.isInteger(p.floor)||p.floor< -1||p.floor>3||
     ![p.x,p.y,p.z,p.angle].every(Number.isFinite)||
-    Math.max(Math.abs(p.x),Math.abs(p.z))>2400||Math.abs(p.y)>800||Math.abs(p.angle)>7)return null;
+    Math.max(Math.abs(p.x),Math.abs(p.z))>1000000||Math.abs(p.y)>800||Math.abs(p.angle)>7)return null;
+ if(p.air===true){
+  if(p.car||p.floor!==-1||p.zone==='bus'||![p.bank,p.tilt,p.rpm,p.speed].every(Number.isFinite))return null;
+  const limit=(n,v)=>Math.max(-n,Math.min(n,v));
+  return {zone:p.zone,x:p.x,y:p.y,z:p.z,angle:p.angle,car:false,floor:-1,air:true,
+   bank:limit(.55,p.bank),tilt:limit(.55,p.tilt),speed:limit(50,p.speed),
+   rpm:Math.max(0,Math.min(1,p.rpm)),landed:p.landed===true&&Math.abs(p.speed)<1};
+ }
  return {zone:p.zone,...(Number.isInteger(p.dance)&&p.dance>=1&&p.dance<=Social.dances.length?{dance:p.dance}:{}),...(p.zone==='campus'&&!p.car&&p.sitting===true&&World.nearCinema(p)?{sitting:true}:{}),...(p.zone==='seka'&&!p.car&&p.bike===true?{bike:true}:{}),car:!!World.driveArea(p)&&p.car,floor:p.floor,x:p.x,y:p.y,z:p.z,angle:p.angle,steer:p.car&&Number.isFinite(p.steer)?Math.max(-.7,Math.min(.7,p.steer)):0,brake:!!p.car&&!!p.brake,speed:p.car&&Number.isFinite(p.speed)?Math.max(-8,Math.min(34,p.speed)):0};
 }
 // No provider-specific player count is assumed. If known, leave ten percent free.
@@ -41,7 +48,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
  const chat=[],presence=[];
  let presenceSequence=0;
  function announce(slot,joined){
-  presence.push({id:++presenceSequence,text:slot.name+(joined?' oyuna katıldı.':' oyundan ayrıldı.')});
+  presence.push({id:++presenceSequence,sender:slot.id,name:slot.name,text:slot.name+(joined?' oyuna katıldı.':' oyundan ayrıldı.')});
   if(presence.length>200)presence.shift();
  }
  // Share the playback timeline, never the media stream.
@@ -118,7 +125,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
   if(!rooms.get('city').size&&!rooms.get('campus').size){last=time;return;}
   snapshots.clear();
   const active=[];
-  for(const s of slots.values())if(World.hasTraffic(s.pose.zone))active.push(s.pose);
+  for(const s of slots.values())if(!s.pose.air&&!s.pose.pilot&&World.hasTraffic(s.pose.zone))active.push(s.pose);
   // Bound catch-up after the server has been idle.
   let elapsed=Math.min(.8,(time-last)/1000);
   while(elapsed>0){const dt=Math.min(.05,elapsed);traffic.step(dt,active);elapsed-=dt;}
@@ -211,7 +218,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    }
    let slot=slots.get(token);
    if(token&&!slot)return reply(401);
-   const pose=data.delta&&data.pose===undefined&&slot?slot.pose:state(data.pose);
+   let pose=data.delta&&data.pose===undefined&&slot?slot.pose:state(data.pose);
    if(!pose)return reply(400);
    if(!slot){
     if((limit!==null&&slots.size>=limit)||hot)return reply(409,{limit,busy:hot});
@@ -224,6 +231,36 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
     slots.set(token,slot);
     announce(slot,true);
    }
+   // Stable session UIDs prevent new owners of recycled player IDs inheriting passengers.
+   const previous=slot.pose?.pilot;
+   const wanted=previous||data.airRide;
+   let host=null,airSeat=slot.pose?.airSeat;
+   if(Number.isInteger(wanted)){
+    for(const s of slots.values())if(s.uid===wanted&&s!==slot&&s.pose?.air){host=s;break;}
+    if(previous){
+     if(host?.pose.landed&&data.airRide!==previous)host=null;
+    }else if(host){
+     const p=host.pose;
+     if(!p.landed||p.rescue||pose.air||slot.ride||!Social.onFoot(pose)||pose.floor!==-1||pose.zone!==p.zone||
+        Math.hypot(pose.x-p.x,pose.z-p.z,pose.y-p.y)>6)host=null;
+     else{
+      const taken=new Set();
+      for(const other of slots.values())if(other.pose?.pilot===wanted)taken.add(other.pose.airSeat);
+      airSeat=[1,2,3].find(i=>!taken.has(i));
+      if(!airSeat)host=null;
+     }
+    }
+   }
+   // Elect a single recovery aircraft if a pilot disconnects in flight.
+   // Its first responding passenger runs the same automatic descent as in solo play.
+   if(previous&&!host&&!slot.pose.landed&&data.airRide===previous){
+    pose={...slot.pose,air:true,rescue:airSeat,pilot:undefined,airSeat:undefined};
+    for(const other of slots.values())if(other!==slot&&other.pose?.pilot===previous){
+     other.pose.pilot=slot.uid;other.revision++;
+    }
+   }else if(pose.air&&slot.pose?.rescue)pose.rescue=slot.pose.rescue;
+   if(host)pose={...host.pose,air:false,pilot:host.uid,airSeat};
+   else if(previous&&pose.pilot)pose={...pose,pilot:undefined,airSeat:undefined};
    if(slot.pose?.zone!==pose.zone){
     if(slot.pose)rooms.get(slot.pose.zone).delete(slot.id);
     rooms.get(pose.zone).set(slot.id,slot);
@@ -231,7 +268,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    }
    let denied=false;
    const d=driver(data.ride,pose.zone);
-   if(!pose.car&&d&&d!==slot&&World.driveArea(pose)===World.driveArea(d.pose)){
+   if(!pose.air&&!pose.pilot&&!pose.car&&d&&d!==slot&&World.driveArea(pose)===World.driveArea(d.pose)){
     if(slot.ride!==d.id){
      const taken=new Set();
      for(const p of rooms.get(pose.zone).values())if(p.ride===d.id)taken.add(p.seat);
@@ -249,10 +286,17 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
     if(slot.ride||!Social.onFoot(pose))delete pose.dance;
     else pose.danceAt=old?.dance===pose.dance&&old.zone===pose.zone?old.danceAt:(time-epoch)/1000;
    }
-   if(!old||old.dance!==pose.dance||old.riding!==slot.ride||old.zone!==pose.zone||old.floor!==pose.floor||
+   if(!old||old.air!==pose.air||old.rescue!==pose.rescue||old.pilot!==pose.pilot||old.airSeat!==pose.airSeat||old.rpm!==pose.rpm||old.bank!==pose.bank||old.tilt!==pose.tilt||old.landed!==pose.landed||old.dance!==pose.dance||old.riding!==slot.ride||old.zone!==pose.zone||old.floor!==pose.floor||
       old.sitting!==pose.sitting||old.bike!==pose.bike||old.car!==pose.car||old.x!==pose.x||old.z!==pose.z||old.y!==pose.y||
       old.angle!==pose.angle||old.steer!==pose.steer||old.brake!==pose.brake||old.speed!==pose.speed)slot.revision++;
    pose.riding=slot.ride;slot.pose=pose;slot.time=time;
+   // Publish touchdown before a pilot can dismount, even between two passenger polls.
+   if(pose.air&&pose.landed&&!old?.landed){
+    for(const other of slots.values())if(other.pose?.pilot===slot.uid&&other.pose.zone===pose.zone){
+     other.pose={...pose,air:false,pilot:slot.uid,airSeat:other.pose.airSeat};
+     other.revision++;
+    }
+   }
    if(old?.car&&(!pose.car||old.zone!==pose.zone)){
     for(const other of rooms.get(old.zone).values())if(other.ride===slot.id)other.ride=null;
    }
@@ -271,7 +315,7 @@ function createServer(now=Date.now,capacity=process.env.HOST_CAPACITY){
    }
    const since=Number.isSafeInteger(data.chatSince)?data.chatSince:0;
    return reply(200,{token:data.delta&&data.token?undefined:token,id:slot.id,uid:slot.uid,limit,
-    ...socialSync(slot,data,(time-epoch)/1000),...viewFor(slot,data,time),...cinemaSync(slot,data,time),denied,ride:slot.ride,seat:slot.ride?slot.seat:0,clock:(time-epoch)/1000,chatAck,
+    flight:host?{pilot:host.uid,seat:airSeat,zone:host.pose.zone}:undefined,airAck:Number.isInteger(data.airRide)?data.airRide:undefined,...socialSync(slot,data,(time-epoch)/1000),...viewFor(slot,data,time),...cinemaSync(slot,data,time),denied,ride:slot.ride,seat:slot.ride?slot.seat:0,clock:(time-epoch)/1000,chatAck,
     presence:presence.filter(entry=>entry.id>(Number.isSafeInteger(data.presenceSince)?data.presenceSince:0)),
     chat:since>=chatSequence?[]:chat.filter(entry=>entry.id>since)});
   }

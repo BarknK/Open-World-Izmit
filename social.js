@@ -3,7 +3,7 @@
 const Social=(()=>{
  const range=18,cooldown=.95,duration=10;
  const dances=['Horon','Zeybek','Robot','Disko','Shuffle'];
- function onFoot(p){return p.zone!=='bus'&&!p.car&&!p.bike&&!p.riding&&!p.sitting;}
+ function onFoot(p){return p.zone!=='bus'&&!p.air&&!p.pilot&&!p.car&&!p.bike&&!p.riding&&!p.sitting;}
  function flight(from,aim,at){
   const d=aim.distance;
   return {at,x:from.x,y:from.y+1.43,z:from.z,
@@ -95,7 +95,7 @@ const Social=(()=>{
  let dance=0,start=0,uid=0,seq=0,pending=null,next=0;
  const active=new Map();
  function ready(){
-  return !journey&&!bus33.boarded&&!activeDrive()?.driving&&!Online.riding()&&
+  return !Flight.active()&&!journey&&!bus33.boarded&&!activeDrive()?.driving&&!Online.riding()&&
    !scene?.userData.explore?.riding&&!Cinema.seated()&&!Cinema.watching();
  }
  function cancel(){

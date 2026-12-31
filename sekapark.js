@@ -4,6 +4,7 @@ const Sekapark=(()=>{
  const {k,point:world,east,south,x:worldX,z:worldZ}=SekaSpace;
  const shore=[[-80,-10],[-42,-7],[-20,-25],[4,-34],[34,-32],[52,-26],[64,-10],[80,-9],[89,3],[99,4],[110,4],[136,9],[174,19],[189,28],[208,35],[228,37],[253,36],[276,31],[296,31],[320,38],[337,36],[360,18],[379,13],[416,13],[435,6],[447,-5],[455,3],[480,4],[508,1],[540,-2],[576,-4],[626,-8],[666,-19],[675,-40],[699,-47],[734,-58],[759,-71],[791,-82],[819,-88],[845,-89],[858,-88]];
  const edge=u=>{
+  u=Math.max(shore[0][0],Math.min(shore.at(-1)[0],u));
   let i=1;while(i<shore.length-1&&shore[i][0]<u)i++;
   const [a,b]=shore[i-1],[x,y]=shore[i];return b+(y-b)*(u-a)/(x-a);
  };
@@ -18,13 +19,12 @@ const Sekapark=(()=>{
  const toWorld=i=>[...world(...stops[i]),i>=firstPlace?stops[i][3]:(i===8||i===16)?-pi/2:i===10?2.78:i>=18?(i===20?1.04:i===18?-.89:-pi/2):i===17?1.22:i===15?-1.02:i===2?1.38:pi/2];
  function land(x,z){
   const u=east(z),v=south(x);
-  if(u< -35||u>858||v<Math.max(-207,-121-(858-u)*2.2)||u>827&&v< -121)return false;
-  if(SekaTransit.tracks(u,v)&&!SekaTransit.crossingAt(u,v))return false;
+  if(!Number.isFinite(x+z))return false;
   return v<=edge(u)-.3||SekaWaterfront.onSpur(u,v)||SekaOutdoors.onPier(u,v)||decks.some(([a,b,w,d])=>Math.abs(u-a)<w/2-.24&&v>b&&v<b+d-.2);
  }
  function drivable(x,z){
   const u=east(z),v=south(x);
-  return land(x,z)&&!SekaTransit.tracks(u,v)&&v<=edge(u)-.45;
+  return land(x,z)&&v<=edge(u)-.45;
  }
  function vehicleStarts(p){
   const u=east(p.z),v=south(p.x),candidates=[];
@@ -784,7 +784,7 @@ const Sekapark=(()=>{
   }
  }
  const whiteCSS='#fff9ea';
- return {land,drivable,vehicleStarts,location,update,create,mini,atlas,stops,firstPlace,toWorld,height:(x,z)=>{
+ return {shore,land,drivable,vehicleStarts,location,update,create,mini,atlas,stops,firstPlace,toWorld,height:(x,z)=>{
   const u=east(z),v=south(x);
   return v< -60?SekaPlaces.terrace(u,v):hill(u,v);
  }};

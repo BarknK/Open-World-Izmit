@@ -61,14 +61,6 @@ function tramway(){
         lettering(sign,'AKÇARAY  •  FEVZİYE','#0c7079','white',0,2.34,.14,4.6,.68);
       }
     }
-    for(let z=-198;z<60;z+=2) {
-      if(tramCrossings.some(c=>Math.abs(z-c)<4)||Math.abs(z+14)<14) continue;
-      const edge=50+side*3.96;
-      rod(town,iron,edge,.495,z,.045,.99);
-      box(town,iron,edge,.91,z,.062,.083,2.04);
-      box(town,iron,edge,.44,z,.045,.06,2.04);
-      block(edge,z,.1,2,.95);
-    }
   }
   for(const z of tramCrossings) for(let i=0;i<12;i++) box(town,white,46.4+i*.65,.052,z,.33,.013,3.4);
   streetSign(15.4,-31.1,-pi/2,'Fevziye Durağı','Sahil • Vapur İskelesi');

@@ -607,7 +607,7 @@ test('City and SEKA unload each other, with all park stops, piers and hill reach
   assert.equal(Regions.current(),'city');
   pos.set(146,0,56);
   render(last+20);
-  assert(walkable(146,56)&&!walkable(146,58));
+  assert(walkable(146,56)&&walkable(146,58));
   drawAtlas(true);
   assert(!activeDrive()&&scene===city&&walkers.length&&trams.length);
   const before=seed;
@@ -616,7 +616,7 @@ test('City and SEKA unload each other, with all park stops, piers and hill reach
   assert.equal(Regions.current(),'seka');
   assert(!city.children.length&&scene!==city&&!walkers&&!trams&&!cars&&!traffic&&!bus33Visual);
   assert(!shops.length&&!schoolPeople.length&&!boats.length&&!gulls.length);
-  assert(!walkable(146,56)&&!beginTransit('city'));
+  assert(walkable(146,56)&&!beginTransit('city'));
   const parkScene=scene,parkDrive=activeDrive();
   // The museum props and congress portal block movement at their bases only.
   const {point,k:ratio}=SekaSpace;
@@ -766,7 +766,7 @@ test('Akçaray boards only at open doors, supports both directions, transfers an
   for(const [u] of SekaTransit.stations){
    const x=u+13.8,z=SekaTransit.stopZ(x);
    for(let i=-30;i<=40;i++)assert(walkable(...SekaSpace.point(x,z+i/10)),'crossing '+u);
-   assert(!Sekapark.drivable(...SekaSpace.point(x,z)));
+   assert(Sekapark.drivable(...SekaSpace.point(x,z)));
   }
   // Board at the first SEKA stop and continue to the city without loading
   // intermediate maps or duplicating the cabin.
@@ -881,7 +881,7 @@ test('SEKA vehicles use a common clock, dwell on both tracks and clear the stree
     const p=root.position,x=SekaSpace.east(p.z);
     if(x< -35||x>858)continue;
     if(root===train)travelled++;
-    assert(!Sekapark.drivable(p.x,p.z));
+    assert(Sekapark.drivable(p.x,p.z)&&transit.railAt(p.x,p.z));
     const b=World.box(p.x,p.z,root===train?2.65:2.22,root===train?13:7,root.rotation.y);
     for(const a of bodies){
      if(Math.abs(p.x-a.x)>a.w+b.ex||Math.abs(p.z-a.z)>a.d+b.ez)continue;
@@ -1144,6 +1144,24 @@ test('Two game clients share seats, impact playback and dismount through the rea
  await b.poll();
  a.run("toggleDrive();assert(!activeDrive()&&player.root.visible&&Online.traffic().city)");
  b.run("assert(!Online.nearby().length&&!Online.traffic())");
+ // Exercise the real session delta stream, not a local vehicle mock.
+ await b.poll('visit(0)');
+ await a.poll('Flight.toggle()');
+ await b.poll();
+ b.run('render(last+20);assert([...Online.targets()].some(p=>p.air&&p.landed))');
+ const heli=a.run('pos.toArray()');
+ b.run('pos.set('+heli.join(',')+')');
+ await b.poll('Flight.toggle()');await a.poll();
+ b.run("assert(Flight.active()&&Flight.request()&&!player.root.visible)");
+ a.run("keys.add('Space');for(let i=0;i<70;i++)Flight.step(.05,false);keys.clear()");
+ await a.poll();await b.poll();
+ b.run('for(let i=0;i<15;i++)Flight.step(.05,false);assert(pos.y>10)');
+ await a.poll("Flight.go('seka')");await b.poll();
+ await b.poll('render(last+20)');
+ b.run("assert(Regions.current()==='seka'&&Flight.active()&&pos.y>15)");
+ await a.poll();await b.poll();
+ b.run("Flight.disconnect();for(let i=0;i<140&&Flight.active();i++)Flight.step(.05,false);assert(!Flight.active()&&player.root.visible&&pos.y<2)");
+
 });
 
 test('SEKA place pins, lawn steps and upper-floor library stay accessible',()=>{
@@ -1419,4 +1437,35 @@ test('Amphitheatre seats, music and shared playback survive pauses, late entry a
  `);
  delete context.location;
  run(`render(last+25);assert(!Cinema.seated());assert(!song.muted);assert.equal(song.volume,.29);`);
+});
+
+test('Helicopter takeoff, hover, caps, rooftop and transfer across all three open maps',()=>{
+ vm.runInContext(`
+  assert(walkable(-120,-780)&&walkable(50,-52)&&walkable(91,-55));
+  Flight.toggle();assert(Flight.active()&&!player.root.visible&&Flight.pose().landed);
+  const stepFlight=(n,...codes)=>{
+   keys.clear();codes.forEach(code=>keys.add(code));
+   for(let i=0;i<n;i++)Flight.step(.05,false);
+  };
+  stepFlight(70,'Space');assert(pos.y>16);
+  Flight.toggle();assert(Flight.active());
+  stepFlight(70);const hover=pos.clone();stepFlight(35);
+  assert(pos.distanceTo(hover)<.02);
+  const roof=[...obstacleCells.values()].flat().find(b=>b.h>10&&b.w>3&&b.d>3);
+  assert(roof&&Airfield.surface(roof.x,roof.z)>=roof.h);
+  stepFlight(380,'ShiftLeft','Space');assert.equal(pos.y,250);
+  stepFlight(75,'KeyW','KeyD','ShiftLeft');
+  assert(Flight.pose().speed>49&&Flight.pose().speed<=50);
+  toggleCamera();render(last+20);assert(camera.position.distanceTo(pos)<3);
+  toggleCamera();
+  Flight.go('campus');render(last+20);
+  assert(campusActive&&Umuttepe.allowed(2500,3100)&&Umuttepe.carClear(World.carBox(2600,3000,0),[]));
+  assert(pos.y>Umuttepe.alt(pos.x,pos.z)+20&&!player.root.visible);
+  Flight.go('seka');render(last+20);
+  assert.equal(Regions.current(),'seka');
+  assert(Sekapark.drivable(...SekaSpace.point(960,-300)));
+  stepFlight(95,'ControlLeft');assert(Flight.pose().landed);
+  Flight.toggle();assert(!Flight.active()&&player.root.visible&&allowed(pos.x,pos.z));
+  assert.equal(camera.far,245*HUD.viewRatio());
+ `,client());
 });

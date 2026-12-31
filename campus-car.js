@@ -145,18 +145,7 @@ const MotorCar=(()=>{
   soft(wheel,trim,0,0,-.016,.157,.114,.061);
   box(wheel,0xf2b552,0,.18,0,.028,.049,.052);
   pack(shell);pack(wheel);
-  function occupy(colors,eye=-1){
-   for(const [i,s] of seats.entries()){
-    const color=colors[i];
-    s.mount.visible=color!=null;
-    if(color==null)continue;
-    if(s.color!==color){
-     if(s.model){dispose(s.model.root);s.model.root.removeFromParent();}
-     s.model=driver(s.mount,color,i===0);s.color=color;
-    }
-    s.model.head.visible=i!==eye;
-   }
-  }
+  const occupy=(colors,eye)=>occupySeats(seats,colors,eye);
   function controls(steer,speed,braking){
    wheel.rotation.z=-steer*3.2;
    needle.rotation.z=2.25-Math.abs(speed)*.131;
@@ -170,5 +159,17 @@ const MotorCar=(()=>{
  function dispose(root){
   root.traverse(m=>{if(m.isInstancedMesh)m.dispose();});
  }
- return {make,dispose};
+  function occupySeats(seats,colors,eye=-1){
+   for(const [i,s] of seats.entries()){
+    const color=colors[i];
+    s.mount.visible=color!=null;
+    if(color==null)continue;
+    if(s.color!==color){
+     if(s.model){dispose(s.model.root);s.model.root.removeFromParent();}
+     s.model=driver(s.mount,color,i===0);s.color=color;
+    }
+    s.model.head.visible=i!==eye;
+   }
+  }
+ return {make,dispose,pack,occupySeats};
 })();

@@ -14,6 +14,7 @@ function relaxGrade(G,cells,values,passes){
 function createCampusMap(){
  // Convert geographic coordinates once, keeping avatar and building heights in game metres.
  const S=World.scale,point=([x,z])=>[S*x,S*z],rings=r=>r.map(row=>row.map(point));
+ let openEdges=false;
  const bound=KOUMAP.bound.map(point),pois=KOUMAP.pois.map(([n,x,z,id])=>[n,x*S,z*S,id]);
  const G={...KOUDEM,x:KOUDEM.x*S,z:KOUDEM.z*S,step:KOUDEM.step*S};
  // One extra western tile for the health sciences site. Beyond the DEM use its edge grade.
@@ -254,7 +255,7 @@ function createCampusMap(){
    const [a,c]=r[(i+1)%r.length];
    return World.box((a+x)/2,(c+z)/2,Math.hypot(a-x,c-z),0,-Math.atan2(c-z,a-x));
   }));
-  add(Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs),{r:footprint,edges});
+  add(Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs),{r:footprint,edges,building:b});
  }
  function obstacle(x,z,w,d,angle=0,kind='box',spacing){
   const b=World.box(x,z,w,d,angle);
@@ -292,9 +293,18 @@ function createCampusMap(){
  for(const [x,z] of [stop.go,last.go]) for(const s of [-1,1])obstacle(x+s*3.5,z-2,.18,.18);
  // Retain the planting grid even when a collision shape changes. This
  // clearance is used only while laying out scenery, never during play.
+ function roofAt(x,z,ground){
+  let y=ground;
+  for(const b of index.get(key(x,z))||[]){
+   if(b.r&&b.r.reduce((inside,r)=>inside!==contains(r,x,z),false))
+    y=Math.max(y,b.building.roof??ground+(b.building.h||5));
+   if(b.kind==='wall'&&World.touchesCircle(b,x,z,.1))y=Math.max(y,ground+2);
+  }
+  return y;
+ }
  const siteClear=(x,z)=>allowed(x,z,false,.27,true);
  function allowed(x,z,forCamera=false,radius=.27,placing=false){
-  if(!Number.isFinite(x+z)||housing(x,z)||!contains(bound,x,z))return false;
+  if(!Number.isFinite(x+z)||((placing||!openEdges)&&(housing(x,z)||!contains(bound,x,z))))return false;
   for(const b of index.get(key(x,z))||[]){
    if(!b.r){
     if(b.broken)continue;
@@ -318,7 +328,7 @@ function createCampusMap(){
  function carClear(car,contacts){
   const {x,z,c,s,w,d}=car;
   if(!Number.isFinite(x+z+c+s))return false;
-  for(const u of [-w,w])for(const v of [-d,d]){
+  if(!openEdges)for(const u of [-w,w])for(const v of [-d,d]){
    const px=x+c*u+s*v,pz=z-s*u+c*v;
    if(housing(px,pz)||!contains(bound,px,pz))return false;
   }
@@ -519,7 +529,7 @@ function createCampusMap(){
    const peak=Math.max(...grades);
    const gazi=b.id==='gazi'||b.id==='gazi-hall';
    const base=gazi?Math.min(...grades)-.45:b.entries?Math.min(...grades):peak;
-   const top=gazi?(b.id==='gazi'?363.72:345.6):b.entries?Math.max(peak+3,...b.entries.map(e=>alt(e.door[1],e.door[2])+b.h)):base+b.h;
+   const top=b.roof=gazi?(b.id==='gazi'?363.72:345.6):b.entries?Math.max(peak+3,...b.entries.map(e=>alt(e.door[1],e.door[2])+b.h)):base+b.h;
    const triangles=T.ShapeUtils.triangulateShape(rings[0],rings.slice(1));
    const cap=new T.BufferGeometry();cap.setAttribute('position',new T.Float32BufferAttribute(verts.flatMap(v=>[v.x,top,v.y]),3));
    cap.setIndex(triangles.flatMap(([i,j,k])=>[i,k,j]));cap.computeVertexNormals();scene.add(new T.Mesh(cap,roof));
@@ -750,5 +760,5 @@ function createCampusMap(){
   document.getElementById('campusPlan').onclose=null;
   document.getElementById('kouSearch').oninput=null;
  }
- return {dispose,scale:S,bridge,walls,point,spawn,hospital,buildings,roads,destinations,stop,last,furniture,create,draw,init,alt,allowed,carClear,clear:()=>{goal=null;prev=-1000;}};
+ return {open:()=>{openEdges=true;},extent:[west,G.z,width,depth],roofAt,dispose,scale:S,bridge,walls,point,spawn,hospital,buildings,roads,destinations,stop,last,furniture,create,draw,init,alt,allowed,carClear,clear:()=>{goal=null;prev=-1000;}};
 }

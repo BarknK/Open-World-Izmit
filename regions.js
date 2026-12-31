@@ -125,6 +125,7 @@ const Regions=(()=>{
   }
  };
  function activate(from,to,arrive,trip){
+  Flight.beforeRegion();
   Online.leaveRegion();
   player.root.removeFromParent();player.shadow.removeFromParent();
   areas[from].leave();
@@ -135,6 +136,7 @@ const Regions=(()=>{
   journey=to==='bus'?trip||TransitWP07.start(from):null;
   bus33.boarded=!!journey;
   areas[to].enter(fromBus);
+  if(!journey)Flight.setup();
   arrive?.();
   document.body.classList.toggle('seka-drive',to==='seka');
   $('drive').style.visibility='';
@@ -158,7 +160,7 @@ const Regions=(()=>{
   Online.refresh();
  }
  function change(to,arrive,trip=null){
-  if(loading)return false;
+  if(loading||Flight.active()&&!Flight.moving())return false;
   const from=current;
   if(from===to)return false;
   HUD.pauseInput();
@@ -170,7 +172,7 @@ const Regions=(()=>{
    try{
     await areas[to].prepare?.();
    }catch(e){
-    loading=false;$('loading').hidden=true;
+    loading=false;Flight.cancelTransfer();$('loading').hidden=true;
     Online.message('Harita indirilemedi. Tekrar dene.');console.error(e);return;
    }
    try{

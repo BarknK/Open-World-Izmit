@@ -15,7 +15,7 @@ function createSekaparkDrive(scene,people){
   const car=World.carBox(x,z,angle);
   for(const side of [-car.w,0,car.w])for(const along of [-car.d,0,car.d]){
    const px=x+side*car.c+along*car.s,pz=z-side*car.s+along*car.c;
-   if(!Sekapark.drivable(px,pz))return false;
+   if(!Sekapark.drivable(px,pz)||scene.userData.transport.railAt(px,pz,.12))return false;
   }
   const checked=new Set();
   for(let i=Math.floor((x-car.ex)/8);i<=Math.floor((x+car.ex)/8);i++){
